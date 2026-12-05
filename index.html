@@ -18,12 +18,39 @@
     <div class="masthead-copy">
       <h1>Trambustissimo</h1>
       <p class="masthead-motto" lang="it">Fai più rumore!</p>
-      <p class="masthead-beta">TACTA is out now. <a href="https://apps.apple.com/app/id6818252016">Get it on the App Store <span aria-hidden="true">↗</span></a></p>
+      <p class="masthead-beta">MONODIA 32 is out now. <a href="https://apps.apple.com/app/monodia-32/id6811013920">Get it on the App Store <span aria-hidden="true">↗</span></a></p>
     </div>
   </header>
 
   <main id="instruments" tabindex="-1">
     <div class="gallery" aria-label="Trambustissimo instruments">
+      <article class="instrument" id="monodia">
+        <div class="instrument-card">
+          <a class="instrument-link" href="instruments/monodia/" aria-label="MONODIA 32" aria-describedby="monodia-platforms monodia-upcoming">
+            <span class="instrument-image">
+              <img src="assets/ui/monodia.webp" alt="" width="2732" height="1920" loading="eager" decoding="async">
+            </span>
+            <span class="instrument-caption">
+              <span class="instrument-name">MONODIA 32</span>
+              <span class="instrument-platforms" id="monodia-platforms"><span class="platform-chip">App Store</span> <span class="platform-chip">VST3</span></span>
+              <span class="platform-upcoming" id="monodia-upcoming">Coming soon · Android</span>
+            </span>
+          </a>
+          <button type="button" class="instrument-toggle" aria-label="MONODIA 32 details" aria-expanded="false" aria-controls="monodia-details">
+            <span class="instrument-indicator" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="instrument-details" id="monodia-details" hidden>
+          <p>A semi-modular synth with a 32-step sequencer, separate sound and sequence memories, and a CV patchbay.</p>
+          <nav aria-label="MONODIA 32 links">
+            <a class="instrument-product-page" href="catalogue.html#monodia">In the full catalogue <span aria-hidden="true">↗</span></a>
+            <a href="https://apps.apple.com/app/monodia-32/id6811013920" target="_blank" rel="noopener noreferrer">App Store <span aria-hidden="true">↗</span></a>
+            <a href="manuals/monodia.html">Manual <span aria-hidden="true">→</span></a>
+            <a href="https://trambustissimo.gumroad.com/l/monodia32-desktop-vst3" target="_blank" rel="noopener noreferrer">Desktop VST3 <span aria-hidden="true">↗</span></a>
+          </nav>
+        </div>
+      </article>
+
       <article class="instrument" id="tacta">
         <div class="instrument-card">
           <a class="instrument-link" href="instruments/tacta/" aria-label="TACTA" aria-describedby="tacta-platforms">
@@ -125,32 +152,6 @@
             <a href="https://apps.apple.com/ie/app/plicata/id6810792998" target="_blank" rel="noopener noreferrer">App Store <span aria-hidden="true">↗</span></a>
             <a href="manuals/plicata.html" target="_blank" rel="noopener noreferrer">Manual <span aria-hidden="true">↗</span></a>
             <a href="https://youtu.be/rsNP6JM6p5U" target="_blank" rel="noopener noreferrer">Demo <span aria-hidden="true">↗</span></a>
-          </nav>
-        </div>
-      </article>
-
-      <article class="instrument" id="monodia">
-        <div class="instrument-card">
-          <a class="instrument-link" href="instruments/monodia/" aria-label="MONODIA 32" aria-describedby="monodia-platforms monodia-upcoming">
-            <span class="instrument-image">
-              <img src="assets/ui/monodia.webp" alt="" width="2732" height="1920" loading="eager" decoding="async">
-            </span>
-            <span class="instrument-caption">
-              <span class="instrument-name">MONODIA 32</span>
-              <span class="instrument-platforms" id="monodia-platforms"><span class="platform-chip">VST3</span></span>
-              <span class="platform-upcoming" id="monodia-upcoming">Coming soon · App Store, Android</span>
-            </span>
-          </a>
-          <button type="button" class="instrument-toggle" aria-label="MONODIA 32 details" aria-expanded="false" aria-controls="monodia-details">
-            <span class="instrument-indicator" aria-hidden="true"></span>
-          </button>
-        </div>
-        <div class="instrument-details" id="monodia-details" hidden>
-          <p>A semi-modular synth with a 32-step sequencer, separate sound and sequence memories, and a CV patchbay.</p>
-          <nav aria-label="MONODIA 32 links">
-            <a class="instrument-product-page" href="catalogue.html#monodia">In the full catalogue <span aria-hidden="true">↗</span></a>
-            <a href="manuals/monodia.html">Manual <span aria-hidden="true">→</span></a>
-            <a href="https://trambustissimo.gumroad.com/l/monodia32-desktop-vst3" target="_blank" rel="noopener noreferrer">Desktop VST3 <span aria-hidden="true">↗</span></a>
           </nav>
         </div>
       </article>
