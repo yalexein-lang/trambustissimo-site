@@ -18,12 +18,37 @@
     <div class="masthead-copy">
       <h1>Trambustissimo</h1>
       <p class="masthead-motto" lang="it">Fai più rumore!</p>
-      <p class="masthead-beta">Interested in testing TACTA? <a href="https://testflight.apple.com/join/vrHVpKYq">Join the iOS beta <span aria-hidden="true">↗</span></a></p>
+      <p class="masthead-beta">TACTA is out now. <a href="https://apps.apple.com/app/id6818252016">Get it on the App Store <span aria-hidden="true">↗</span></a></p>
     </div>
   </header>
 
   <main id="instruments" tabindex="-1">
     <div class="gallery" aria-label="Trambustissimo instruments">
+      <article class="instrument" id="tacta">
+        <div class="instrument-card">
+          <a class="instrument-link" href="instruments/tacta/" aria-label="TACTA" aria-describedby="tacta-platforms">
+            <span class="instrument-image">
+              <img src="assets/ui/tacta.webp" alt="" width="1800" height="1349" loading="eager" decoding="async">
+            </span>
+            <span class="instrument-caption">
+              <span class="instrument-name">TACTA</span>
+              <span class="instrument-platforms" id="tacta-platforms"><span class="platform-chip">App Store</span></span>
+            </span>
+          </a>
+          <button type="button" class="instrument-toggle" aria-label="TACTA details" aria-expanded="false" aria-controls="tacta-details">
+            <span class="instrument-indicator" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="instrument-details" id="tacta-details" hidden>
+          <p>Six-voice percussion synthesis inspired by the Nord Drum 3, with original sound bank import, a six-track sequencer, Song Mode and sound and rhythm randomizers.</p>
+          <nav aria-label="TACTA links">
+            <a class="instrument-product-page" href="catalogue.html#tacta">In the full catalogue <span aria-hidden="true">↗</span></a>
+            <a href="https://apps.apple.com/app/id6818252016" target="_blank" rel="noopener noreferrer">App Store <span aria-hidden="true">↗</span></a>
+            <a href="manuals/tacta.html">Manual <span aria-hidden="true">→</span></a>
+          </nav>
+        </div>
+      </article>
+
       <article class="instrument" id="plicata">
         <div class="instrument-card">
           <a class="instrument-link" href="instruments/plicata/" aria-label="PLICATA" aria-describedby="plicata-platforms">
@@ -180,29 +205,6 @@
         </div>
       </article>
 
-      <article class="instrument instrument--feature" id="tacta">
-        <div class="instrument-card">
-          <a class="instrument-link" href="instruments/tacta/" aria-label="TACTA" aria-describedby="tacta-platforms">
-            <span class="instrument-image">
-              <img src="assets/ui/tacta.webp" alt="" width="1800" height="1349" loading="lazy" decoding="async">
-            </span>
-            <span class="instrument-caption">
-              <span class="instrument-name">TACTA</span>
-              <span class="instrument-platforms instrument-platforms--development" id="tacta-platforms">In development</span>
-            </span>
-          </a>
-          <button type="button" class="instrument-toggle" aria-label="TACTA details" aria-expanded="false" aria-controls="tacta-details">
-            <span class="instrument-indicator" aria-hidden="true"></span>
-          </button>
-        </div>
-        <div class="instrument-details" id="tacta-details" hidden>
-          <p>Six modeled percussion voices, with PERFORM rhythm variation and a per-voice step sequencer.</p>
-          <nav aria-label="TACTA links">
-            <a class="instrument-product-page" href="catalogue.html#tacta">In the full catalogue <span aria-hidden="true">↗</span></a>
-            <a href="manuals/tacta.html">Manual <span aria-hidden="true">→</span></a>
-          </nav>
-        </div>
-      </article>
     </div>
     <section class="newsletter" id="newsletter" aria-labelledby="newsletter-title">
       <div class="newsletter-copy">
