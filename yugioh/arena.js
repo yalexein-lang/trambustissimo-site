@@ -13,8 +13,9 @@ const Arena = (()=>{
   function render(root,decks,api){
     if(!root)return;root.replaceChildren();if(!decks.some(d=>d.id===selected))selected=decks[0]?.id||'';
     const hero=el('header','arena-hero'),heading=el('div');heading.append(el('h1','','Arena'));const nav=el('div','arena-actions');nav.append(button('Mazzi',api.back),button('Laboratorio',api.lab));hero.append(heading,nav);root.append(hero);
-    const tabs=el('div','front-tabs');for(const [id,title] of [['play','Gioca · Frontiere'],['clients','Simulatori Yu-Gi-Oh!']]){const b=button(title,()=>{mode=id;render(root,decks,api)});b.setAttribute('aria-pressed',String(mode===id));tabs.append(b)}root.append(tabs);
+    const tabs=el('div','front-tabs');for(const [id,title] of [['play','Frontiere · Locale'],['online','Frontiere · Online'],['clients','Simulatori Yu-Gi-Oh!']]){const b=button(title,()=>{mode=id;render(root,decks,api)});b.setAttribute('aria-pressed',String(mode===id));tabs.append(b)}root.append(tabs);
     if(mode==='play'){const host=el('div','front-game');root.append(host);Frontiere.render(host);return}
+    if(mode==='online'){const host=el('div','front-game');root.append(host);FrontiereOnline.render(host);return}
     const panel=el('section','arena-panel'),deckPicker=selectField('Mazzo attivo',decks.length?decks.map(d=>[d.id,d.name]):[['','Nessun mazzo']],selected),deck=decks.find(d=>d.id===selected),notice=el('p','arena-status');notice.setAttribute('role','status');deckPicker.input.onchange=()=>{selected=deckPicker.input.value;render(root,decks,api)};
     const row=el('div','arena-deck');row.append(deckPicker.field);if(deck){const s=api.sections(deck);row.append(el('span','arena-count',`${s.main.length} Main · ${s.extra.length} Extra · ${s.side.length} Side`),button('Apri mazzo',()=>api.open(deck)))}else row.append(button('Crea o importa un mazzo',api.back));panel.append(row);
     const cards=el('div','arena-clients');

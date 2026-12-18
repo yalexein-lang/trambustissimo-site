@@ -144,5 +144,8 @@ const Frontiere=(()=>{
     }
     const history=el('details','front-rules');history.append(el('summary','','Cronologia · '+s.history.length+' round'));for(const h of s.history)history.append(el('p','', 'Round '+h.round+': '+h.points.join(' – ')));for(const line of s.log.slice(-10).reverse())history.append(el('p','front-muted',line));root.append(history,rules());
   }
-  return {render,create,apply,pass,valid,actions,botTurn,advance,cards,decklist,presets,deckValid,validState};
+  function listDecks(){initialize();return allDecks().map(d=>({id:d.id,name:d.name,cards:d.cards.slice()}))}
+  return {render,create,apply,pass,valid,actions,botTurn,advance,cards,decklist,presets,deckValid,validState,listDecks};
 })();
+// Shared by the browser and the server; DOM methods are only called in the browser.
+globalThis.Frontiere=Frontiere;
