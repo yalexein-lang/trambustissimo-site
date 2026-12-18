@@ -155,21 +155,21 @@ svg { inline-size: 20px; block-size: 20px; fill: none; stroke: currentColor; str
   padding: 0; border: 0; background: none;
 }
 .peek {
-  z-index: 0; opacity: calc(.67 + var(--pull) * .33);
+  z-index: 0; opacity: 1;
   transform: translate(-50%, -50%)
     translateX(calc(var(--side) * var(--fan-offset) * (1 - var(--pull))))
     translateY(calc(var(--fan-rise, 7px) * (1 - var(--pull))))
     rotate(calc(var(--side) * var(--fan-angle) * (1 - var(--pull))))
     scale(calc(var(--fan-scale) + (1 - var(--fan-scale)) * var(--pull)));
-  transition: transform .24s cubic-bezier(.17,.8,.25,1), opacity .24s;
+  transition: transform .24s cubic-bezier(.17,.8,.25,1);
 }
 .peek-left { --side: -1; --pull: var(--pull-left, 0); }
 .peek-right { --side: 1; --pull: var(--pull-right, 0); }
-.peek:hover:not(:disabled) { opacity: .94; }
+.peek:hover:not(:disabled) { opacity: 1; }
 .peek:empty { display: none; }
 .stage.is-dragging .peek { transition: none; }
 .stack-layer {
-  opacity: calc(.62 - var(--depth) * .057); filter: brightness(calc(.88 - var(--depth) * .049));
+  opacity: 1; filter: brightness(calc(.88 - var(--depth) * .049));
   transform: translate(-50%, -50%)
     translateX(calc(var(--side) * var(--fan-offset) * (1 + var(--depth) * .095 - var(--tail-pull, 0) * .35)))
     translateY(calc(var(--tail-rise, 6px) + var(--depth) * var(--tail-step, 4px)))
@@ -201,6 +201,7 @@ svg { inline-size: 20px; block-size: 20px; fill: none; stroke: currentColor; str
 }
 .stage .card-print { filter: none; box-shadow: 0 3px 5px #09080c90, 0 10px 18px #05040970; }
 .stage .card { isolation: isolate; }
+.stage .peek .card,.stage .stack-layer .card{background:#211b16;border-radius:4px;box-shadow:0 3px 8px #0008}
 .stage.is-dragging .card { transform-style: flat; }
 .stage.is-dragging .peek, .stage.is-dragging .stack-layer { filter: none; }
 .stage.is-dragging .foil { pointer-events: none; }
