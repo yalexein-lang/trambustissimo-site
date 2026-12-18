@@ -183,6 +183,7 @@ const Catalog = (() => {
       releaseDate: dated[0]?.date || "", firstSet: dated[0]?.set || editions[0]?.set || "",
       category: [...new Set([frame, ...(pendulum ? ["pendulum"] : []), ...flags])],
       attribute: raw.attribute || "",
+      race: races[raw.race] || subtypes[raw.race] || raw.race || "", scale: pendulum&&Number.isFinite(raw.scale)?raw.scale:null,
       archetype: raw.archetype || "", atk: Number.isFinite(raw.atk)&&raw.atk>=0?raw.atk:null, def: !raw.linkval&&Number.isFinite(raw.def)&&raw.def>=0?raw.def:null, sortLevel: Number.isFinite(raw.level)&&raw.level>0?raw.level:null, link: Number.isFinite(raw.linkval)&&raw.linkval>0?raw.linkval:null,
       effectText: raw.monster_desc ?? raw.desc ?? "",
       pendulumText: raw.pend_desc || "",

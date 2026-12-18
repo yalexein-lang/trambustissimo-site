@@ -1761,12 +1761,22 @@ function searchFilterPanel(count){
   field('attribute','Attributo',unique('attribute'));field('detailType','Tipo / sottotipo',unique('detailType'));field('archetype','Archetipo',unique('archetype'));field('expansion','Espansione',catalog.expansions.map(e=>[e.name,e.name]));
   for(const [key,label] of [['atk','ATK'],['def','DEF'],['sortLevel','Livello / rango'],['link','LINK'],['price','Prezzo €'],['year','Anno prima uscita']]){field(key+'Min',label+' min');field(key+'Max',label+' max')}
   field('ownership','Collezione',[['owned','Possedute'],['missing','Non possedute'],['favorite','Preferite'],['wish','Lista desideri']]);field('art','Illustrazioni',[['multiple','Artwork alternativi'],['single','Un solo artwork']]);
+  field('frame','Famiglia carta',unique('frame'));field('race','Razza / sottotipo',unique('race'));field('category','Meccanica',[...new Set(catalog.cards.flatMap(c=>c.category||[]))].sort().map(v=>[v,v]));field('pendulum','Pendulum',[['yes','Sì'],['no','No']]);
+  field('printRarity','Rarità esatta',[...new Set(catalog.cards.flatMap(c=>c.editions.map(e=>e.name)))].sort().map(v=>[v,v]));
+  field('translation','Lingua nome',[['translated','Nome italiano diverso'],['same','Nome uguale / non distinto']]);field('quote','Quotazione',[['yes','Con prezzo'],['no','Senza prezzo']]);
+  for(const [key,label] of [['scale','Scala Pendulum'],['prints','Numero edizioni'],['sets','Numero espansioni']]){field(key+'Min',label+' min');field(key+'Max',label+' max')}
+  const textField=item('label');textField.append(item('span','','Testo effetto contiene'));const effect=item('input');effect.type='search';effect.placeholder='Es. pesca';effect.value=searchAdvanced.effect||'';effect.addEventListener('change',update);fields.set('effect',effect);textField.append(effect);body.append(textField);
   body.append(control('Azzera filtri avanzati','secondary',()=>{for(const e of fields.values())e.value='';update()}));
 }
 function applySearchAdvanced(cards){
   const f=searchAdvanced;if(!Object.keys(f).length)return cards;
   const owned=new Set(collections.filter(g=>g.kind!=='deck').flatMap(g=>g.cards.map(String))),wish=marketWishes();
-  return cards.filter(c=>{for(const k of ['attribute','detailType','archetype'])if(f[k]&&c[k]!==f[k])return false;if(f.expansion&&!c.editions.some(e=>e.set===f.expansion&&(!rarityFilter||e.group===rarityFilter)))return false;
+  return cards.filter(c=>{for(const k of ['attribute','detailType','archetype','frame','race'])if(f[k]&&c[k]!==f[k])return false;if((f.expansion||f.printRarity)&&!c.editions.some(e=>(!f.expansion||e.set===f.expansion)&&(!f.printRarity||e.name===f.printRarity)&&(!rarityFilter||e.group===rarityFilter)))return false;
+    if(f.category&&!c.category.includes(f.category)||f.pendulum&&c.pendulum!==(f.pendulum==='yes'))return false;
+    if(f.effect&&!Catalog.normalize(c.description||'').includes(Catalog.normalize(f.effect)))return false;
+    if(f.translation){const distinct=!!c.englishName&&c.name!==c.englishName;if(distinct!==(f.translation==='translated'))return false}
+    if(f.quote&&(marketEstimate(c)!==null)!==(f.quote==='yes'))return false;
+    for(const k of ['scale','prints','sets']){if(f[k+'Min']===undefined&&f[k+'Max']===undefined)continue;const v=k==='scale'?c.scale:k==='prints'?c.editions.length:new Set(c.editions.map(e=>e.set)).size;if(!Number.isFinite(v)||f[k+'Min']!==undefined&&v<Number(f[k+'Min'])||f[k+'Max']!==undefined&&v>Number(f[k+'Max']))return false}
     for(const k of ['atk','def','sortLevel','link','price','year']){if(f[k+'Min']===undefined&&f[k+'Max']===undefined)continue;const v=k==='price'?marketEstimate(c):k==='year'?(c.releaseDate?Number(c.releaseDate.slice(0,4)):null):c[k];if(!Number.isFinite(v)||f[k+'Min']!==undefined&&v<Number(f[k+'Min'])||f[k+'Max']!==undefined&&v>Number(f[k+'Max']))return false}
     const id=String(c.id);if(f.ownership==='owned'&&!owned.has(id)||f.ownership==='missing'&&owned.has(id)||f.ownership==='favorite'&&!favorites.has(id)||f.ownership==='wish'&&!Object.hasOwn(wish,id))return false;
     const art=c.printImages?.length||0;return !(f.art==='multiple'&&art<2||f.art==='single'&&art!==1)});
