@@ -1,0 +1,16 @@
+{
+  "openapi":"3.1.0",
+  "info":{"title":"Duello Teca Open API","version":"1.0.0","description":"Public API for creating and retrieving shared Yu-Gi-Oh! decks and collections. No API key required."},
+  "servers":[{"url":"https://duello-teca-api.yalexein.workers.dev"}],
+  "paths":{
+    "/v1/open/groups":{
+      "get":{"operationId":"listSharedGroups","summary":"List recent shared decks and collections","responses":{"200":{"description":"Shared groups","content":{"application/json":{"schema":{"type":"object","properties":{"groups":{"type":"array","items":{"$ref":"#/components/schemas/Group"}}}}}}}}},
+      "post":{"operationId":"createSharedGroup","summary":"Create a public deck or collection","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/NewGroup"}}}},"responses":{"201":{"description":"Created","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Group"}}}},"400":{"description":"Invalid input"},"429":{"description":"Rate limit"}}}
+    },
+    "/v1/open/groups/{id}":{"get":{"operationId":"getSharedGroup","summary":"Retrieve a shared deck or collection","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Group","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Group"}}}},"404":{"description":"Not found"}}}}
+  },
+  "components":{"schemas":{
+    "NewGroup":{"type":"object","required":["name","kind","cards"],"properties":{"name":{"type":"string","minLength":1,"maxLength":100},"kind":{"type":"string","enum":["deck","collection"]},"cards":{"type":"array","maxItems":10000,"items":{"type":"string","pattern":"^[0-9]{1,12}$"},"description":"YGOPRODeck card IDs; repeat IDs for multiple copies."}}},
+    "Group":{"allOf":[{"$ref":"#/components/schemas/NewGroup"},{"type":"object","required":["id"],"properties":{"id":{"type":"string"},"created_at":{"type":"integer"}}}]}
+  }}
+}
