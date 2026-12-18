@@ -13,7 +13,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="style.css?v=34.70">
   <script defer src="catalog.js?v=34.60"></script>
-  <script defer src="app.js?v=34.87"></script>
+  <script defer src="museum.js?v=1"></script>
+  <script defer src="app.js?v=34.88"></script>
+  <link rel="stylesheet" href="museum.css?v=1">
   <script defer src="community.js?v=11"></script>
   <script defer src="account.js?v=11"></script>
 </head>
@@ -51,6 +53,7 @@
       <button type="button" data-view="expansions"><svg><use href="#layers"/></svg>Espansioni</button>
       <button type="button" data-view="search"><svg><use href="#search-icon"/></svg>Cerca</button>
       <button type="button" data-view="collections"><svg><use href="#binder"/></svg>Collezioni</button>
+      <button type="button" data-view="museum"><svg viewBox="0 0 24 24"><path d="M3 9 12 3l9 6H3zm2 2v7m5-7v7m4-7v7m5-7v7M3 21h18"/></svg>Museo</button>
       <button type="button" data-view="collectors"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3 M16 5a3 3 0 0 1 0 6 M17 14a5 5 0 0 1 4 5"/></svg>Collezionisti</button>
     </nav>
     <div class="viewer-actions">
@@ -132,6 +135,7 @@
       </header>
       <div id="collection-list"></div>
     </section>
+    <section id="museum" class="view listing" hidden aria-label="Museo storico"></section>
     <section id="collectors" class="view listing" hidden aria-label="Collezionisti"></section>
   </main>
 

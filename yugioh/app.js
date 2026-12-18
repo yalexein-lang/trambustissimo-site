@@ -1259,6 +1259,25 @@ function showView(next) {
   if (next === "expansions") renderExpansions();
   if (next === "search") {let saved;try{saved=JSON.parse(localStorage.getItem("duello-search-position")||"null");}catch{}const restore=changed&&saved&&saved.q===query.value&&saved.type===type&&saved.rarity===rarityFilter;if(restore)resultLimit=Math.max(resultLimit,Math.min(catalog?.cards.length||resultLimit,saved.limit||0));renderSearch();if(restore)requestAnimationFrame(()=>{window.scrollTo(0,saved.y||0);paintSearchWindow()});}
   if (next === "collections") renderCollections();
+  if (next === "museum") renderMuseum();
+}
+
+function renderMuseum() {
+  Museum.render(select("#museum"), catalog, {
+    state: requestState,
+    open: (cards, title, index) => setDeck(cards, title, index, {kind:"museum"}),
+    save: (cards, title) => {
+      title = "Museo · " + title;
+      const ids = [...new Set(cards.map(card=>card.id))];
+      if (!ids.length) return;
+      const existing = collections.find(g=>g.kind!=="deck" && g.name===title);
+      if (existing) {
+        updateCollections(collections.map(g=>g.id===existing.id?{...g,cards:[...new Set([...g.cards,...ids])]}:g), "Raccolta aggiornata");
+      } else {
+        updateCollections([...collections,{id:typeof crypto.randomUUID==="function"?crypto.randomUUID():String(Date.now()),name:title,kind:"collection",cards:ids}], "Raccolta salvata nelle Collezioni");
+      }
+    }
+  });
 }
 
 function setDeck(cards, title, index = 0, options = {}) {
@@ -2450,6 +2469,7 @@ async function loadCatalog() {
   renderCollections();
   restoreSharedSearch();
   if(view==="expansions") renderExpansions();
+  if(view==="museum") renderMuseum();
 }
 
 const exitFocus = control("", "icon-button exit-focus", () => setFocus(false));
