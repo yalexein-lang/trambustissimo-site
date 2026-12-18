@@ -1,4 +1,24 @@
 #museum.listing{width:min(1360px,100%);max-width:none;padding:22px clamp(14px,3vw,40px) 90px}
+#lab.listing{width:min(1360px,100%);max-width:none;padding:22px clamp(14px,3vw,40px) 90px}
+#lab>.secondary{margin:12px 0}
+.lab-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.lab-metric,.lab-panel{border:1px solid var(--edge);background:var(--panel);border-radius:10px;padding:12px}
+.lab-metric{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:.77rem}
+.lab-metric strong{font:600 1.65rem var(--serif);color:var(--gold)}
+.lab-layout{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.lab-panel h2{font:600 1.3rem var(--serif);margin:0 0 8px}
+.lab-panel h2:not(:first-child){margin-top:16px}
+.lab-bar-row{display:grid;grid-template-columns:105px 1fr 30px;align-items:center;gap:6px;margin:6px 0;font-size:.81rem}
+.lab-bar-track{height:7px;background:#121216;border-radius:4px;overflow:hidden}.lab-bar-fill{height:100%;background:#c59b63}
+.lab-targets{max-height:300px;overflow:auto;margin-top:8px}.lab-target{display:flex;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--edge);font-size:.83rem}.lab-target strong{margin-left:auto;color:var(--gold)}
+.lab-handlabel{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.85rem}
+.lab-handlabel input,#lab select{background:#15151a;color:var(--text);border:1px solid var(--edge);border-radius:6px;padding:7px;max-width:100%}
+.lab-handlabel input{width:75px}
+.lab-probability{font:600 clamp(2rem,4vw,3rem) var(--serif);color:var(--gold);margin:12px 0}
+.lab-draw{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:7px;margin-top:12px}
+.lab-drawn{padding:5px;border:1px solid var(--edge);border-radius:6px;font-size:.68rem;text-align:center;overflow-wrap:anywhere}
+.lab-drawn img{display:block;width:100%;aspect-ratio:.688;object-fit:contain;margin-bottom:4px}.lab-drawn[data-target=true]{border-color:var(--gold);background:#372b20}
+@media(max-width:650px){.lab-layout{grid-template-columns:1fr}.lab-metrics{grid-template-columns:repeat(2,1fr)}}
 .museum-hero{display:flex;align-items:end;justify-content:space-between;padding:18px 22px 20px;background:linear-gradient(115deg,#33291f,#1d1b20 62%);border:1px solid #554638;border-radius:14px}
 .museum-hero h1{font:600 clamp(28px,4vw,40px)/1.1 var(--serif);color:var(--gold);margin-bottom:5px}
 .museum-hero p,.museum-note,.museum-tile p{color:var(--muted);font-size:.88rem}

@@ -1260,6 +1260,7 @@ function showView(next) {
   if (next === "search") {let saved;try{saved=JSON.parse(localStorage.getItem("duello-search-position")||"null");}catch{}const restore=changed&&saved&&saved.q===query.value&&saved.type===type&&saved.rarity===rarityFilter;if(restore)resultLimit=Math.max(resultLimit,Math.min(catalog?.cards.length||resultLimit,saved.limit||0));renderSearch();if(restore)requestAnimationFrame(()=>{window.scrollTo(0,saved.y||0);paintSearchWindow()});}
   if (next === "collections") renderCollections();
   if (next === "museum") renderMuseum();
+  if (next === "lab") renderLab();
 }
 
 function renderMuseum() {
@@ -1277,6 +1278,13 @@ function renderMuseum() {
         updateCollections([...collections,{id:typeof crypto.randomUUID==="function"?crypto.randomUUID():String(Date.now()),name:title,kind:"collection",cards:ids}], "Raccolta salvata nelle Collezioni");
       }
     }
+  });
+}
+
+function renderLab() {
+  Lab.render(select("#lab"), catalog, collections.filter(g=>g.kind==="deck"), {
+    sections:deckSections, estimate:collectionEstimate, money:marketEuro,
+    back:()=>showView("collections"), open:group=>openCollectionGrid(group)
   });
 }
 
@@ -2470,6 +2478,7 @@ async function loadCatalog() {
   restoreSharedSearch();
   if(view==="expansions") renderExpansions();
   if(view==="museum") renderMuseum();
+  if(view==="lab") renderLab();
 }
 
 const exitFocus = control("", "icon-button exit-focus", () => setFocus(false));
@@ -2479,6 +2488,7 @@ document.body.append(exitFocus);
 
 select(".brand").addEventListener("click", () => {const cards=catalog?.browse||[];setDeck(cards,"Sfoglia le carte",browseResumeIndex(cards));});
 for (const tab of keyboardNav) tab.addEventListener("click", () => showView(tab.dataset.view));
+select("#deck-lab").addEventListener("click",()=>showView("lab"));
 for (const button of document.querySelectorAll("[data-step]")) {
   button.addEventListener("click", () => step(Number(button.dataset.step)));
 }

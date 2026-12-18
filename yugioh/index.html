@@ -14,8 +14,9 @@
   <link rel="stylesheet" href="style.css?v=34.70">
   <script defer src="catalog.js?v=34.60"></script>
   <script defer src="museum.js?v=1"></script>
-  <script defer src="app.js?v=34.88"></script>
-  <link rel="stylesheet" href="museum.css?v=1">
+  <script defer src="lab.js?v=1"></script>
+  <script defer src="app.js?v=34.89"></script>
+  <link rel="stylesheet" href="museum.css?v=2">
   <script defer src="community.js?v=11"></script>
   <script defer src="account.js?v=11"></script>
 </head>
@@ -129,6 +130,7 @@
           <button type="button" class="secondary" id="favorites-shelf"><svg><use href="#heart"/></svg>Preferiti</button>
           <button type="button" class="secondary" id="new-collection" title="Nuova collezione"><svg viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v12H3z M12 12v6m-3-3h6"/></svg>Collezione</button>
           <button type="button" class="primary" id="new-deck" title="Nuovo mazzo"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="12" height="16" rx="2"/><path d="M8 2h12v15 M10 10v6m-3-3h6"/></svg>Mazzo</button>
+          <button type="button" class="secondary" id="deck-lab">Laboratorio</button>
         </div>
         <div id="collection-tools" class="collection-actions"></div>
         <button type="button" class="secondary toolbar-dock" data-dock="collections" aria-label="Sposta toolbar"></button>
@@ -136,6 +138,7 @@
       <div id="collection-list"></div>
     </section>
     <section id="museum" class="view listing" hidden aria-label="Museo storico"></section>
+    <section id="lab" class="view listing" hidden aria-label="Laboratorio dei mazzi"></section>
     <section id="collectors" class="view listing" hidden aria-label="Collezionisti"></section>
   </main>
 
