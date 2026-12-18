@@ -1261,6 +1261,7 @@ function showView(next) {
   if (next === "collections") renderCollections();
   if (next === "museum") renderMuseum();
   if (next === "lab") renderLab();
+  if (next === "arena") renderArena();
 }
 
 function renderMuseum() {
@@ -1285,6 +1286,13 @@ function renderLab() {
   Lab.render(select("#lab"), catalog, collections.filter(g=>g.kind==="deck"), {
     sections:deckSections, estimate:collectionEstimate, money:marketEuro,
     back:()=>showView("collections"), open:group=>openCollectionGrid(group)
+  });
+}
+
+function renderArena() {
+  Arena.render(select('#arena'), collections.filter(g=>g.kind==='deck'), {
+    sections:deckSections, encode:encodeYdke, exportYdk:g=>downloadGroup(g,'ydk'),
+    open:g=>openCollectionGrid(g), back:()=>showView('collections'), lab:()=>showView('lab')
   });
 }
 
@@ -2479,6 +2487,7 @@ async function loadCatalog() {
   if(view==="expansions") renderExpansions();
   if(view==="museum") renderMuseum();
   if(view==="lab") renderLab();
+  if(view==="arena") renderArena();
 }
 
 const exitFocus = control("", "icon-button exit-focus", () => setFocus(false));
