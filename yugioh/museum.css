@@ -138,3 +138,6 @@ body[data-face-language="original"] #museum .museum-italian-face .face-text:not(
 #museum .museum-thumb{width:40px;flex-shrink:0}
 #museum .atlas-focus>.museum-thumb{width:85px}
 #museum .museum-gridcard .museum-italian-face{height:100%}
+
+#museum .museum-actions button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#30271e}
+#museum .museum-preview .museum-italian-face img,#museum .museum-detail-cover .museum-italian-face img{width:100%;max-width:none;height:100%;padding:0;margin:0;transform:none}

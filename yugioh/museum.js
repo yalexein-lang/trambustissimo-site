@@ -1547,7 +1547,7 @@ const Museum = (() => {
   function button(txt,fn,cls="secondary"){const b=el("button",cls,txt);b.type="button";b.onclick=fn;return b}
   function link(label,url){const a=el("a","museum-source",label);a.href=url;a.target="_blank";a.rel="noopener noreferrer";return a}
   function render(root,catalog,actions){
-    root.replaceChildren();
+    actions.clearFaces?.(root);root.replaceChildren();
     const hero=el("header","museum-hero"),heading=el("div");
     heading.append(el("h1","","Museo storico"),el("p","","Esplora la storia del catalogo, i suoi universi e le tracce delle diverse epoche."));
     hero.append(heading);root.append(hero);
@@ -1573,7 +1573,7 @@ const Museum = (() => {
       const matches=cards.filter(c=>norm([c.name,c.englishName,c.archetype,c.id].join(" ")).includes(norm(filter)));
       const tools=el("div","museum-actions");tools.append(el("span","",num(matches.length)+" carte"));
       if(matches.length)tools.append(button("Sfoglia",()=>actions.open(matches,title,0)),button("Salva come collezione",()=>actions.save(matches,title),"primary"));
-      if(matches.length){const toggle=button(cardLayout==="grid"?"Vista carosello":cardLayout==="carousel"?"Vista elenco":"Vista griglia",()=>{cardLayout=cardLayout==="grid"?"carousel":cardLayout==="carousel"?"list":"grid";try{localStorage.setItem("duello-museum-layout",cardLayout)}catch{}paint()});tools.append(toggle)}
+      if(matches.length){for(const [id,label] of [["grid","Griglia"],["carousel","Carosello"],["list","Elenco"]]){const toggle=button(label,()=>{cardLayout=id;try{localStorage.setItem("duello-museum-layout",id)}catch{}paint()});toggle.setAttribute("aria-pressed",String(cardLayout===id));tools.append(toggle)}}
       body.append(tools);
       if(cardLayout==="carousel"&&matches.length){
         const track=el("div","museum-cardcarousel");body.append(track);
@@ -1671,7 +1671,7 @@ const Museum = (() => {
       const list=el("div","journey-list");for(const [i,ch] of path.chapters.entries()){if(!norm([ch.name,ch.description,...ch.cards.map(c=>c.name+" "+(c.englishName||""))].join(" ")).includes(norm(filter)))continue;const section=el("section","journey-step"),marker=el("span","journey-marker",String(i+1));section.append(marker,tile(ch.name,ch.description,ch.cards.length?num(ch.cards.length)+" carte":"Non presente nel catalogo",()=>reset("journeys",path.id+"/"+i),"Capitolo",ch.cards));list.append(section)}if(!list.children.length)list.append(el("p","museum-empty","Nessun capitolo corrispondente."));gallery(list);
     }
     function paint(){
-      body.replaceChildren();let q=norm(filter);
+      actions.clearFaces?.(body);body.replaceChildren();let q=norm(filter);
       if(mode==="shows"){
         const show=d.shows.find(s=>s.id===chosen);
         if(show){

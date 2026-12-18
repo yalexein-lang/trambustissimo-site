@@ -1269,6 +1269,7 @@ function renderMuseum() {
   select("#museum").querySelectorAll(".museum-italian-face").forEach(face=>searchFaceObserver.unobserve(face));
   Museum.render(select("#museum"), catalog, {
     state: requestState,
+    clearFaces: root=>root.querySelectorAll(".museum-italian-face").forEach(face=>searchFaceObserver.unobserve(face)),
     face: (card, small=false) => {const face=makeCard(small&&card.thumbnail?{...card,print:card.thumbnail}:card);face.classList.add("museum-italian-face");face.inert=true;face.querySelector("img").loading="lazy";searchFaceObserver.observe(face);return face},
     open: (cards, title, index) => {setFaceLanguage("it");setDeck(cards, title, index, {kind:"museum"})},
     save: (cards, title) => {
