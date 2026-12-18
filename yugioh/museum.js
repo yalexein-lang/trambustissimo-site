@@ -16,6 +16,81 @@ const Museum = (() => {
     {id:"swords",group:"Motivi",name:"Spade e lame",description:"Oggetti e figure individuati tramite riferimenti a spade e lame nel nome.",match:c=>/\b(spad[ae]|lam[ae]|swords?|blades?)\b/i.test([c.name,c.englishName].join(" ")),editorial:true}
   ];
   function archetypes(names) { const set=new Set(names.map(s=>s.toLowerCase()));return c=>set.has((c.archetype||"").toLowerCase()); }
+  const named=pattern=>c=>pattern.test([c.name,c.englishName].join(" "));
+  const journeys=[
+    {id:"albaz",name:"Albaz e il mondo Branded",description:"Un itinerario tra le famiglie del catalogo, dal nucleo Albaz alle altre fazioni. I capitoli sono tematici, non una sequenza canonica di eventi.",source:"https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&pid=2000001544000&rp=99999",chapters:[
+      ["Albaz e le Fusioni","Carte nominate Albaz e mostri Fusione con riferimenti ad Albaz nel testo.",c=>named(/albaz/i)(c)||(c.category?.includes("fusion")&&/albaz/i.test([c.effectText,c.description].join(" ")))],
+      ["Dogmatika e Despia","Due famiglie da confrontare attraverso nomi, date e riferimenti testuali.",archetypes(["Dogmatika","Despia"])],
+      ["Le altre fazioni","Tri-Brigade, Springans, Swordsoul e Icejade, raccolte come nuclei distinti.",archetypes(["Tri-Brigade","Springans","Swordsoul","Icejade"])],
+      ["Branded e Bystial","Altre carte della famiglia Branded e i Bystial.",archetypes(["Branded","Bystial"])]
+    ]},
+    {id:"worldlegacy",name:"World Legacy: il mondo e le sue fazioni",description:"Una mappa per famiglie, da leggere insieme alle schede e ai riferimenti interni delle singole carte.",source:"https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=13062&ope=2&request_locale=en",chapters:[
+      ["World Chalice","Il nucleo World Chalice.",archetypes(["World Chalice"])],
+      ["Le reliquie","Le carte classificate World Legacy.",archetypes(["World Legacy"])],
+      ["Mekk-Knight e Knightmare","Due famiglie di mostri in confronto.",archetypes(["Mekk-Knight","Knightmare"])],
+      ["Crusadia, Orcust e Guardragon","Altri gruppi inclusi nel percorso esplorativo.",archetypes(["Crusadia","Orcust","Guardragon"])]
+    ]},
+    {id:"skystriker",name:"Sky Striker: figure, armature e supporto",description:"Distingui i personaggi nominati, le forme Link e il resto della famiglia, senza presumere una cronologia narrativa.",source:"https://img.yugioh-card.com/en/downloads/product_guides/L26D/en/Sky_Striker_guide.pdf",chapters:[
+      ["Raye e Roze","Carte il cui nome richiama direttamente Raye o Roze.",c=>archetypes(["Sky Striker"])(c)&&named(/\b(raye|roze)\b/i)(c)],
+      ["Le forme Link","I mostri Link dell'archetipo.",c=>archetypes(["Sky Striker"])(c)&&c.category?.includes("link")],
+      ["Tecnologie e supporti","Le Magie e Trappole dell'archetipo.",c=>archetypes(["Sky Striker"])(c)&&["spell","trap"].includes(c.kind)]
+    ]},
+    {id:"gagagigo",name:"Gagagigo: forme e apparizioni",description:"Confronta le forme nominate e alcune apparizioni del personaggio nelle illustrazioni, documentate da una fonte comunitaria. L'ordine è tematico.",source:"https://yugipedia.com/wiki/Card_Trivia%3AOath_of_Companionship",sourceLabel:"Riferimento comunitario",chapters:[
+      ["Gagagigo","La forma con il nome semplice.",c=>[c.name,c.englishName].some(n=>/^gagagigo$/i.test(n||""))],
+      ["Forme Giga e Gogiga","Carte con nomi che richiamano Giga o Gogiga insieme a Gagagigo.",named(/(?:giga|gogiga)\s+gagagigo/i)],
+      ["Altre forme","Altri nomi che contengono Gagagigo.",c=>named(/gagagigo/i)(c)&&![c.name,c.englishName].some(n=>/^gagagigo$/i.test(n||""))&&!named(/(?:giga|gogiga)\s+gagagigo/i)(c)],
+      ["Incontri e apparizioni","Tre tavole in cui la fonte comunitaria segnala Gagagigo o una sua forma: Eria, Subspace Battle e Oath of Companionship.",named(/familiar-possessed\s*-\s*eria|subspace battle|oath of companionship/i)]
+    ]}
+  ];
+  const visualLinks=[
+    ["Gagagigo","Familiar-Possessed - Eria","L'apparizione è segnalata nella prima illustrazione della carta.","https://yugipedia.com/wiki/Card_Trivia%3AFamiliar-Possessed_-_Eria"],
+    ["Gagagigo","Subspace Battle","La fonte individua Gagagigo tra le figure della scena.","https://yugipedia.com/wiki/Card_Artworks%3ASubspace_Battle"],
+    ["Gogiga Gagagigo","Oath of Companionship","La fonte riconosce questa forma nell'illustrazione.","https://yugipedia.com/wiki/Card_Trivia%3AOath_of_Companionship"],
+    ["Marauding Captain","Oath of Companionship","La fonte riconosce il capitano nella stessa scena.","https://yugipedia.com/wiki/Card_Trivia%3AOath_of_Companionship"]
+  ];
+  // Exact, unambiguous title matches only. Quoted labels can still be ambiguous
+  // between a card and an archetype; those matches are not asserted as references.
+  const titleKey=s=>String(s||"").normalize("NFKC").replace(/[‘’]/g,"'").replace(/[‐‑–—]/g,"-").replace(/\s+/g," ").trim().toLowerCase();
+  function relationIndex(cards){
+    const titles=new Map(),byId=new Map(),archetypesByName=new Map(),out=new Map(),incoming=new Map(),firstSets=new Map();
+    const add=(map,key,value)=>{if(!map.has(key))map.set(key,new Set());map.get(key).add(value)};
+    for(const c of cards){
+      const id=String(c.id);byId.set(id,c);
+      for(const name of [c.name,c.englishName])if(name)add(titles,titleKey(name),id);
+      if(c.archetype)add(archetypesByName,titleKey(c.archetype),id);
+      if(c.firstSet&&c.releaseDate)add(firstSets,c.firstSet,id);
+    }
+    for(const c of cards){
+      const id=String(c.id),text=[c.effectText,c.pendulumText,c.description].filter(Boolean).join("\n");
+      for(const m of text.matchAll(/"([^"\r\n]{2,130})"|“([^”\r\n]{2,130})”|«([^»\r\n]{2,130})»/g)){
+        const key=titleKey(m[1]||m[2]||m[3]),ids=titles.get(key);
+        if(!ids||ids.size!==1||archetypesByName.has(key))continue;
+        const target=ids.values().next().value;if(target===id)continue;
+        add(out,id,target);add(incoming,target,id);
+      }
+    }
+    const visual=new Map();
+    for(const [a,b,note,url] of visualLinks){
+      const aa=titles.get(titleKey(a)),bb=titles.get(titleKey(b));
+      if(aa?.size!==1||bb?.size!==1)continue;
+      const x=aa.values().next().value,y=bb.values().next().value;
+      if(x===y)continue;
+      for(const [from,to] of [[x,y],[y,x]]){if(!visual.has(from))visual.set(from,[]);visual.get(from).push({card:byId.get(to),note,url})}
+    }
+    const resolve=ids=>[...(ids||[])].map(id=>byId.get(id)).filter(Boolean);
+    const sorted=xs=>xs.sort(dateSort);
+    function groups(card){
+      const id=String(card.id);
+      return [
+        ...(visual.has(id)?[{id:"visual",name:"Presenze nelle illustrazioni",note:"Connessioni editoriali segnalate nelle fonti comunitarie, distinte dai riferimenti testuali.",cards:visual.get(id).map(v=>v.card),evidence:visual.get(id)}]:[]),
+        {id:"out",name:"Titoli citati",note:"Nomi completi tra virgolette nel testo disponibile, corrispondenti a una sola carta del catalogo.",cards:sorted(resolve(out.get(id)))},
+        {id:"in",name:"Carte che citano questa carta",note:"Corrispondenze nominali inverse individuate nel testo delle altre carte.",cards:sorted(resolve(incoming.get(id)))},
+        {id:"family",name:"Stesso archetipo",note:"Appartenenza ricavata dal campo archetipo; non è una prova di relazione narrativa.",cards:sorted(resolve(archetypesByName.get(titleKey(card.archetype))).filter(c=>String(c.id)!==id))},
+        {id:"set",name:"Stessa prima espansione",note:"Prima pubblicazione documentata nello stesso prodotto TCG; relazione storica, non narrativa.",cards:sorted(resolve(firstSets.get(card.releaseDate?card.firstSet:"")).filter(c=>String(c.id)!==id))}
+      ];
+    }
+    return {byId,groups,edges:[...out.values()].reduce((n,s)=>n+s.size,0)};
+  }
   const dateSort=(a,b)=>(a.releaseDate||"9999").localeCompare(b.releaseDate||"9999")||a.name.localeCompare(b.name,"it");
   const year=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||"")?d.slice(0,4):"";
   const promo=e=>/promo|participation|sneak peek|tournament|championship|prize|giveaway/i.test(e.set||"");
@@ -26,7 +101,8 @@ const Museum = (() => {
       if(!sets.has(name))sets.set(name,[]);sets.get(name).push(c);
     }
     return {cards,sets,years:groupBy(catalog.expansions,e=>year(e.date)),shows:exhibitions.map(e=>({...e,cards:cards.filter(e.match)})),
-      variants:cards.filter(c=>new Set(c.printIds||[]).size>1),reprints:cards.filter(c=>new Set((c.editions||[]).map(e=>e.set)).size>1),promos:cards.filter(c=>(c.editions||[]).some(promo))};
+      variants:cards.filter(c=>new Set(c.printIds||[]).size>1),reprints:cards.filter(c=>new Set((c.editions||[]).map(e=>e.set)).size>1),promos:cards.filter(c=>(c.editions||[]).some(promo)),
+      journeys:journeys.map(j=>({...j,chapters:j.chapters.map(([name,description,match])=>({name,description,cards:cards.filter(match)}))})),relations:relationIndex(cards)};
   }
   let cachedCatalog,cached,mode="shows",chosen="",filter="",limit=60;
   const num=n=>n.toLocaleString("it-IT");
@@ -43,13 +119,13 @@ const Museum = (() => {
     if(cachedCatalog!==catalog){cachedCatalog=catalog;cached=index(catalog)}
     const d=cached,nav=el("nav","museum-tabs");
     const reset=(next,id="")=>{mode=next;chosen=id;filter="";limit=60;render(root,catalog,actions)};
-    for(const [id,title] of [["shows","Mostre"],["timeline","Cronologia TCG"],["prints","Stampe e ristampe"],["families","Archetipi"]]){
+    for(const [id,title] of [["shows","Mostre"],["journeys","Percorsi"],["atlas","Atlante relazioni"],["timeline","Cronologia TCG"],["prints","Stampe e ristampe"],["families","Archetipi"]]){
       const b=button(title,()=>reset(id));b.setAttribute("aria-pressed",String(mode===id));nav.append(b);
     }
     root.append(nav);
     const content=el("div","museum-content");root.append(content);
     const toolbar=el("div","museum-toolbar");content.append(toolbar);
-    const input=el("input");input.type="search";input.placeholder=mode==="timeline"&&!chosen?"Cerca un'espansione…":mode==="shows"&&!chosen?"Cerca una mostra…":mode==="families"&&!chosen?"Cerca un archetipo…":"Cerca nei risultati…";input.value=filter;input.setAttribute("aria-label",input.placeholder);
+    const input=el("input");input.type="search";input.placeholder=mode==="timeline"&&!chosen?"Cerca un'espansione…":mode==="shows"&&!chosen?"Cerca una mostra…":mode==="families"&&!chosen?"Cerca un archetipo…":mode==="atlas"&&!chosen?"Cerca una carta per nome o ID…":mode==="journeys"&&!chosen?"Cerca un percorso…":"Cerca nei risultati…";input.value=filter;input.setAttribute("aria-label",input.placeholder);
     const body=el("div");content.append(body);
     toolbar.append(input);
     const sources=el("footer","museum-sources");sources.append(el("span","","Fonti: metadati del catalogo YGOPRODeck. Le mostre esplorative sono selezioni editoriali, non ricostruzioni ufficiali."),link("Database ufficiale TCG","https://www.db.yugioh-card.com/yugiohdb/?request_locale=it"));root.append(sources);
@@ -65,7 +141,7 @@ const Museum = (() => {
         const info=el("span","museum-cardmeta",[c.releaseDate||"Data non disponibile",c.firstSet,c.archetype].filter(Boolean).join(" · "));
         const identity=el("div","museum-cardidentity");
         if(c.thumbnail){const image=el("img","museum-thumb");image.src=c.thumbnail;image.alt="";image.loading="lazy";identity.append(image)}
-        identity.append(main);row.append(identity,info);if(c.source)row.append(link("Scheda ufficiale",c.source));list.append(row);
+        identity.append(main);const rowActions=el("div","museum-row-actions");rowActions.append(button("Relazioni",()=>reset("atlas",String(c.id)),"secondary"));if(c.source)rowActions.append(link("Scheda ufficiale",c.source));row.append(identity,info,rowActions);list.append(row);
       }
       if(!matches.length)list.append(el("p","museum-empty","Nessuna carta corrispondente."));
       body.append(list);
@@ -76,6 +152,49 @@ const Museum = (() => {
       const previews=el("div","museum-preview");for(const c of cards.filter(c=>c.thumbnail).slice(0,3)){const image=el("img");image.src=c.thumbnail;image.alt="";image.loading="lazy";previews.append(image)}if(previews.children.length)b.append(previews);
       b.append(el("h3","",title),el("p","",subtitle),el("span","museum-count",count));return b;
     }
+    const unique=cards=>[...new Map(cards.map(c=>[c.id,c])).values()];
+    function relationTile(c){
+      const b=button("",()=>reset("atlas",String(c.id)),"atlas-card");
+      if(c.thumbnail){const img=el("img");img.src=c.thumbnail;img.alt="";img.loading="lazy";b.append(img)}
+      const text=el("span","atlas-cardtext");text.append(el("strong","",c.name),el("small","",[c.archetype,c.releaseDate].filter(Boolean).join(" · ")));b.append(text);return b;
+    }
+    function showAtlas(){
+      const card=d.relations.byId.get(chosen);
+      if(!card){
+        body.append(el("p","museum-note",num(d.relations.edges)+" riferimenti nominali indicizzati. Seleziona una carta per navigare tra i suoi legami."));
+        const q=norm(filter),matches=d.cards.filter(c=>!q||norm([c.name,c.englishName,c.id,c.archetype].join(" ")).includes(q));
+        const grid=el("div","atlas-grid");for(const c of matches.slice(0,limit))grid.append(relationTile(c));body.append(grid);
+        if(!matches.length)body.append(el("p","museum-empty","Nessuna carta trovata."));
+        if(matches.length>limit)body.append(button("Mostra altre carte",()=>{limit+=60;paint()}));
+        return;
+      }
+      const head=el("header","atlas-focus");
+      if(card.thumbnail){const image=el("img");image.src=card.thumbnail;image.alt="";head.append(image)}
+      const info=el("div");info.append(el("h2","museum-title",card.name),el("p","museum-note",[card.releaseDate||"Data non documentata",card.archetype,card.firstSet].filter(Boolean).join(" · ")));
+      const actionsEl=el("div","museum-actions");actionsEl.append(button("Apri carta",()=>actions.open([card],card.name,0)));if(card.source)actionsEl.append(link("Fonte ufficiale",card.source));info.append(actionsEl);head.append(info);body.append(head);
+      for(const group of d.relations.groups(card)){
+        const matches=group.cards.filter(c=>norm([c.name,c.englishName,c.id,c.archetype].join(" ")).includes(norm(filter)));
+        const section=el("section","atlas-group"),heading=el("h3","",group.name);heading.append(el("span","",num(matches.length)));section.append(heading,el("p","museum-note",group.note));
+        const grid=el("div","atlas-grid");for(const c of matches.slice(0,limit))grid.append(relationTile(c));section.append(grid);
+        if(group.evidence){const evidence=el("div","atlas-evidence");for(const e of group.evidence.filter(e=>matches.includes(e.card))){const row=el("p","museum-note");row.append(el("strong","",e.card.name+" · "),el("span","",e.note+" "),link("Fonte comunitaria",e.url));evidence.append(row)}section.append(evidence)}
+        if(!matches.length)section.append(el("p","museum-note","Nessun collegamento trovato."));
+        if(matches.length) {const buttons=el("div","museum-actions");buttons.append(button("Sfoglia",()=>actions.open(matches,group.name+" · "+card.name,0)),button("Salva raccolta",()=>actions.save(matches,group.name+" · "+card.name)));if(matches.length>limit)buttons.append(button("Mostra altre",()=>{limit+=60;paint()}));section.append(buttons)}
+        body.append(section);
+      }
+      const paths=d.journeys.filter(j=>j.chapters.some(ch=>ch.cards.some(c=>c.id===card.id)));
+      if(paths.length){const section=el("section","atlas-group");section.append(el("h3","","Percorsi editoriali"));for(const path of paths)section.append(button(path.name,()=>reset("journeys",path.id)));body.append(section)}
+    }
+    function showJourneys(){
+      const [pathId,chNo]=chosen.split("/"),path=d.journeys.find(j=>j.id===pathId);
+      if(!path){
+        const grid=el("div","museum-grid");for(const p of d.journeys.filter(p=>norm(p.name+" "+p.description).includes(norm(filter)))){const cards=unique(p.chapters.flatMap(ch=>ch.cards));grid.append(tile(p.name,p.description,p.chapters.length+" capitoli · "+num(cards.length)+" carte",()=>reset("journeys",p.id),"Percorso tematico",cards))}body.append(grid);return;
+      }
+      if(chNo!==undefined&&path.chapters[Number(chNo)]){const ch=path.chapters[Number(chNo)];body.append(button("← "+path.name,()=>reset("journeys",path.id)));showCards(ch.name,ch.description,ch.cards);return}
+      const cards=unique(path.chapters.flatMap(ch=>ch.cards));
+      body.append(el("h2","museum-title",path.name),el("p","museum-note",path.description));
+      const tools=el("div","museum-actions");tools.append(el("span","",num(cards.length)+" carte distinte"));if(cards.length)tools.append(button("Salva tutto il percorso",()=>actions.save(cards,path.name),"primary"));if(path.source)tools.append(link(path.sourceLabel||"Riferimento ufficiale",path.source));body.append(tools);
+      const list=el("div","journey-list");for(const [i,ch] of path.chapters.entries()){if(!norm(ch.name+" "+ch.description).includes(norm(filter)))continue;const section=el("section","journey-step"),marker=el("span","journey-marker",String(i+1));section.append(marker,tile(ch.name,ch.description,num(ch.cards.length)+" carte",()=>reset("journeys",path.id+"/"+i),"Capitolo",ch.cards));list.append(section)}body.append(list);
+    }
     function paint(){
       body.replaceChildren();let q=norm(filter);
       if(mode==="shows"){
@@ -84,6 +203,8 @@ const Museum = (() => {
         const grid=el("div","museum-grid");
         for(const s of d.shows.filter(s=>norm(s.name+" "+s.group+" "+s.description).includes(q)))grid.append(tile(s.name,s.description,num(s.cards.length)+" carte",()=>reset("shows",s.id),s.group+(s.editorial?" · Esplorativa":""),s.cards));
         if(!grid.children.length)grid.append(el("p","museum-empty","Nessuna mostra trovata."));body.append(grid);
+      }else if(mode==="atlas"){showAtlas();
+      }else if(mode==="journeys"){showJourneys();
       }else if(mode==="timeline"){
         const set=catalog.expansions.find(e=>e.name===chosen);
         if(set){showCards(set.name,set.date?"Data TCG: "+set.date:"Data non documentata",(d.sets.get(set.name)||[]));return}
@@ -109,5 +230,6 @@ const Museum = (() => {
     input.addEventListener("input",()=>{filter=input.value;limit=60;paint()});
     paint();
   }
-  return {render,index};
+  function selectCard(id){mode="atlas";chosen=String(id);filter="";limit=60;}
+  return {render,index,relationIndex,selectCard};
 })();

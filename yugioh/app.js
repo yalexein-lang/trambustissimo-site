@@ -2437,7 +2437,7 @@ function showDetails(card) {
   link.rel = "noopener noreferrer";
   link.append(icon("external"));
   const credit = item("p", "result-count description-credit", descriptionCredit(card));
-  content.append(link, credit);
+  content.append(control("Esplora relazioni nel Museo","secondary",()=>{dialog.close();Museum.selectCard(card.id);showView("museum")}),link, credit);
   openDialog(card.name, content);
   dialog.dataset.cardId = card.id;
 }

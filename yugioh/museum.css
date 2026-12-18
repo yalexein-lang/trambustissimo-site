@@ -53,4 +53,27 @@
 .museum-set{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--panel);border:1px solid var(--edge);border-radius:7px;padding:8px 11px;font-size:.86rem}
 .museum-sources{display:flex;flex-wrap:wrap;gap:6px 12px;color:var(--muted);font-size:.74rem;margin-top:20px;padding-top:10px;border-top:1px solid var(--edge)}
 .museum-empty{padding:18px;color:var(--muted)}
+.museum-row-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.museum-row-actions button{font-size:.74rem;min-height:30px;padding:4px 8px}
+.atlas-focus{display:flex;gap:16px;align-items:center;background:linear-gradient(110deg,#2c251d,#1d1d23);border:1px solid #554638;border-radius:12px;padding:14px;margin-bottom:12px}
+.atlas-focus>img{width:85px;aspect-ratio:.688;object-fit:contain;flex-shrink:0;border-radius:4px}
+.atlas-focus>div{min-width:0}
+.atlas-focus .museum-actions{margin-bottom:0}
+.atlas-group{background:var(--panel);border:1px solid var(--edge);border-radius:11px;padding:13px;margin:12px 0}
+.atlas-group h3{display:flex;align-items:center;gap:8px;font:600 1.25rem var(--serif);margin:0 0 4px;color:var(--text)}
+.atlas-group h3 span{font:500 .78rem system-ui;color:var(--gold);border:1px solid #604b34;border-radius:6px;padding:2px 6px}
+.atlas-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:7px;margin:10px 0}
+.atlas-card{display:flex;align-items:center;gap:10px;min-height:64px;text-align:left;background:#19191e;border:1px solid var(--edge);border-radius:8px;padding:7px;color:var(--text)}
+.atlas-card:hover,.atlas-card:focus-visible{border-color:var(--gold);background:#29231d}
+.atlas-card img{width:35px;aspect-ratio:.688;object-fit:contain;flex-shrink:0;border-radius:3px}
+.atlas-cardtext{display:flex;flex-direction:column;gap:4px;min-width:0}
+.atlas-cardtext strong{font-size:.84rem;line-height:1.25}.atlas-cardtext small{color:var(--muted);font-size:.68rem}
+.journey-list{display:grid;gap:10px;margin-top:12px}
+.journey-step{display:grid;grid-template-columns:35px minmax(0,1fr);align-items:start;gap:10px}
+.journey-marker{display:grid;place-items:center;min-height:35px;border:1px solid #70553a;border-radius:9px;color:var(--gold);font:600 1.2rem var(--serif);background:#251f1a}
+.journey-step .museum-tile{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) min(30%,160px);gap:4px 14px;padding:12px 14px}
+.journey-step .museum-preview{grid-column:2;grid-row:1/5;align-self:stretch}
+.journey-step .museum-preview img{width:min(28%,45px)}
+.journey-step .museum-count{margin-top:0}
+@media(max-width:600px){.museum-cardrow .museum-row-actions{grid-row:1;grid-column:2;max-width:95px;flex-direction:column;align-items:flex-end;gap:3px}.atlas-focus{padding:10px;gap:10px}.atlas-focus>img{width:59px}.atlas-grid{grid-template-columns:1fr}.journey-step{grid-template-columns:27px minmax(0,1fr);gap:6px}.journey-step .museum-tile{grid-template-columns:1fr}.journey-step .museum-preview{grid-column:1;grid-row:auto}}
 @media(max-width:600px){#museum.listing{padding:12px 10px 85px}.museum-hero{padding:14px}.museum-cardrow{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}.museum-cardmeta{grid-column:1/-1;grid-row:2}.museum-cardrow .museum-source{grid-row:1;grid-column:2}.museum-tabs button{font-size:.77rem;padding-inline:8px}.masthead .main-nav button{min-width:0;font-size:.58rem;padding-inline:2px}.museum-tile{min-height:125px}}
