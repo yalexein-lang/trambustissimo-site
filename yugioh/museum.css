@@ -150,3 +150,5 @@ body[data-face-language="original"] #museum .museum-italian-face .face-text:not(
 .museum-journey-view{position:sticky;top:0;z-index:2;background:var(--panel,#211e20);padding:8px 0}
 
 #tournaments .museum-italian-face{width:100%;height:auto;aspect-ratio:.688;margin:0;overflow:hidden;pointer-events:none}#tournaments .museum-italian-face .foil{display:none}#tournaments .museum-italian-face:has(.face-text[hidden]) .card-print{visibility:hidden}body[data-face-language="original"] #tournaments .face-text:not([hidden]){display:block}
+
+#tournaments .tournament-rank{display:block;font-size:.72rem;white-space:normal;line-height:1.25;padding:4px} #tournaments .museum-gridcard:has(.tournament-rank){aspect-ratio:auto;height:auto;display:flex;flex-direction:column}
