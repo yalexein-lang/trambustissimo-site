@@ -1024,12 +1024,11 @@ function fitTitle(field) {
   titleLayouts.set(field, { width, height, naturalWidth });
 
   delete field.dataset.twoLines;
-  name.style.setProperty("--title-size", Math.min(1, Math.max(0, width - 1) / naturalWidth));
-  const actual = name.offsetWidth;
-  if (actual > width - 1 && actual > 0) {
-    const scale = Number(name.style.getPropertyValue("--title-size"));
-    name.style.setProperty("--title-size", scale * Math.max(0, width - 1) / actual);
-  }
+  // Preserve printed cap height; condense long titles horizontally instead.
+  name.style.setProperty("--title-size", "1");
+  name.style.setProperty("--title-condense", "1");
+  const actual = name.getBoundingClientRect().width;
+  if (actual > 0) name.style.setProperty("--title-condense", Math.min(1, Math.max(0, width - .5) / actual));
 }
 
 function setupCopy(field, source, label) {
@@ -1138,14 +1137,14 @@ function fitDescription(box) {
   state.content.textContent=state.source;
   const fits=()=>state.content.scrollHeight<=textHeight && state.content.scrollWidth<=textWidth+1;
   if(!fits()){
-    field.style.setProperty('--copy-leading','1.04');
+    field.style.setProperty('--copy-leading','1.08');
     field.style.setProperty('--copy-spacing','-.012em');
     let minimum=.25;
     field.style.setProperty('--copy-fit',minimum);
     while(!fits()&&minimum>.015){minimum/=2;field.style.setProperty('--copy-fit',minimum);}
     fitLargest(minimum,1,scale=>field.style.setProperty('--copy-fit',scale),fits);
   }
-  const zoom=Math.max(100,Math.min(200,Number(localStorage.getItem('duello-copy-zoom'))||100));
+  const zoom=field.closest('#museum,#tournaments,#results')?100:Math.max(100,Math.min(200,Number(localStorage.getItem('duello-copy-zoom'))||100));
   const base=Number(field.style.getPropertyValue('--copy-fit')||1);
   field.style.setProperty('--copy-fit',base*zoom/100);
   field.classList.toggle('copy-scrollable',zoom>100);
