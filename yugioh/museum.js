@@ -17,6 +17,8 @@ const Museum = (() => {
   ];
   function archetypes(names) { const set=new Set(names.map(s=>s.toLowerCase()));return c=>set.has((c.archetype||"").toLowerCase()); }
   const named=pattern=>c=>pattern.test([c.name,c.englishName].join(" "));
+  const exactNames=names=>{const keys=new Set(names.map(s=>s.toLowerCase()));return c=>[c.name,c.englishName].some(n=>keys.has(String(n||"").toLowerCase()))};
+  const trivia=name=>"https://yugipedia.com/wiki/Card_Trivia%3A"+encodeURIComponent(name.replace(/ /g,"_"));
   const journeys=[
     {id:"albaz",name:"Albaz e il mondo Branded",description:"Un itinerario tra le famiglie del catalogo, dal nucleo Albaz alle altre fazioni. I capitoli sono tematici, non una sequenza canonica di eventi.",source:"https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&pid=2000001544000&rp=99999",chapters:[
       ["Albaz e le Fusioni","Carte nominate Albaz e mostri Fusione con riferimenti ad Albaz nel testo.",c=>named(/albaz/i)(c)||(c.category?.includes("fusion")&&/albaz/i.test([c.effectText,c.description].join(" ")))],
@@ -40,13 +42,70 @@ const Museum = (() => {
       ["Forme Giga e Gogiga","Carte con nomi che richiamano Giga o Gogiga insieme a Gagagigo.",named(/(?:giga|gogiga)\s+gagagigo/i)],
       ["Altre forme","Altri nomi che contengono Gagagigo.",c=>named(/gagagigo/i)(c)&&![c.name,c.englishName].some(n=>/^gagagigo$/i.test(n||""))&&!named(/(?:giga|gogiga)\s+gagagigo/i)(c)],
       ["Incontri e apparizioni","Carte disponibili nel catalogo le cui illustrazioni sono associate a Gagagigo dalle fonti comunitarie.",named(/familiar-possessed\s*-\s*eria|subspace battle|oath of companionship/i)]
+    ]},
+    {id:"visas",name:"Visas Starfrost e i mondi spezzati",description:"Un itinerario tra le famiglie collegate al viaggio di Visas, basato sulla sintesi del Valuable Book EX 3. I capitoli organizzano le carte per ambiente, non per data degli eventi.",source:"https://yugipedia.com/wiki/The_Valuable_Book_EX_3_card_storylines",sourceLabel:"Traduzione comunitaria del lore",chapters:[
+      ["Il viaggiatore","Visas, Veda e le carte che nominano Visas.",c=>archetypes(["Visas","Veda"])(c)||named(/\bvisas\b/i)(c)],
+      ["Scareclaw","Le creature del primo mondo del percorso.",archetypes(["Scareclaw"])],
+      ["Tearlaments","La famiglia associata al mondo acquatico.",archetypes(["Tearlaments"])],
+      ["Kashtira","Una fazione distinta legata al viaggio.",archetypes(["Kashtira"])],
+      ["Mannadium","Il nucleo Mannadium e le sue carte.",archetypes(["Mannadium"])]
+    ]},
+    {id:"duelterminal",name:"Duel Terminal: tribù e draghi",description:"Una selezione introduttiva delle famiglie del mondo Duel Terminal. Le carte dell'Ice Barrier e dei Fabled sono un punto di accesso alla storia dei tre draghi.",source:"https://yugipedia.com/wiki/The_Valuable_Book_EX_card_storylines",sourceLabel:"Traduzione comunitaria del lore",chapters:[
+      ["Ice Barrier","Il gruppo Ice Barrier e le forme dei suoi draghi.",archetypes(["Ice Barrier"])],
+      ["Fabled","Le carte della famiglia Fabled, citata tra gli invasori.",archetypes(["Fabled"])],
+      ["Tre draghi","Brionac, Gungnir e Trishula: le figure dell'Ice Barrier e i nomi che le richiamano.",named(/\b(brionac|gungnir|trishula)\b/i)],
+      ["Il sigillo","Carte che richiamano i draghi e il loro sigillo, con riferimento alla vicenda illustrata.",exactNames(["Void Trap Hole","Prior of the Ice Barrier","Magic Triangle of the Ice Barrier","Freezing Chains of the Ice Barrier"])]
+    ]},
+    {id:"charmers",name:"Charmers: le figure e i loro familiari",description:"Confronta le figure elementali con i piccoli mostri che le accompagnano nelle illustrazioni e con le rispettive forme successive.",source:trivia("Eria the Water Charmer"),sourceLabel:"Fonte comunitaria di partenza",chapters:[
+      ["Acqua: Eria e Gigobyte","La figura dell'acqua, il suo familiare e le forme correlate.",named(/\b(eria|gigobyte|jigabyte|gagigobyte|gagagigo)\b/i)],
+      ["Vento: Wynn e Petit Dragon","Wynn, il piccolo drago e i suoi richiami.",c=>named(/\b(wynn|petit dragon|ranryu|rasenryu)\b/i)(c)],
+      ["Terra: Aussa","Aussa e il familiare Archfiend Marmot of Nefariousness.",named(/\b(aussa|archfiend marmot of nefariousness|nefarious archfiend|nefariouser archfiend)\b/i)],
+      ["Fuoco: Hiita","Hiita, Fox Fire e Inari Fire.",named(/\b(hiita|fox fire|inari fire)\b/i)],
+      ["Altri elementi e arti","Dharc, Lyna e carte della famiglia Charmer o Familiar-Possessed.",c=>named(/\b(dharc|lyna)\b/i)(c)||archetypes(["Charmer","Familiar-Possessed"])(c)]
+    ]},
+    {id:"sangan",name:"Sangan: un viaggio sfortunato",description:"Una breve storia raccontata attraverso scene sparse fra varie Magie e Trappole, secondo la ricostruzione comunitaria che rimanda al Master Guide 4.",source:trivia("Sangan"),sourceLabel:"Fonte comunitaria",chapters:[
+      ["Il protagonista","La carta Sangan, punto di partenza del percorso.",exactNames(["Sangan"])],
+      ["Un viaggio in autobus","Le due carte del bus in cui la fonte riconosce il personaggio.",exactNames(["Tour Bus From the Underworld","Tour Bus To Forbidden Realms"])],
+      ["Un passaggio condiviso","La scena del viaggio in auto.",exactNames(["Shared Ride"])],
+      ["Il malinteso","Tre carte legate alle disavventure successive, da confrontare come scene illustrate.",exactNames(["Mistake","Mistaken Accusation","Mistaken Arrest"])]
+    ]},
+    {id:"goblin",name:"Goblin of Greed: il furto e il controllo",description:"Un piccolo racconto iconografico: gli oggetti e i personaggi sono riconosciuti in una scena di furto e in quella collegata del controllo al castello.",source:trivia("Goblin Thief"),sourceLabel:"Fonte comunitaria",chapters:[
+      ["Il ladro e gli oggetti","I riferimenti visivi individuati dalla fonte: il goblin, Supply e Jar of Greed.",exactNames(["Goblin of Greed","Supply","Jar of Greed"])],
+      ["Il furto","La carta che riunisce i motivi della scena.",exactNames(["Goblin Thief"])],
+      ["Il posto di controllo","Una scena successiva secondo la fonte comunitaria.",exactNames(["The Forceful Checkpoint"])]
+    ]},
+    {id:"magicians",name:"Dark Magician: maestro e allieva",description:"Una raccolta per confrontare le figure dei due maghi, le loro trasformazioni e le carte che ne riprendono l'immagine.",source:trivia("Dark Magician Girl"),sourceLabel:"Fonte comunitaria di partenza",chapters:[
+      ["Le due figure","Dark Magician e Dark Magician Girl.",exactNames(["Dark Magician","Dark Magician Girl"])],
+      ["Forme e reinterpretazioni","Varianti che riprendono i nomi dei due maghi.",c=>named(/\bdark magician\b/i)(c)&&!exactNames(["Dark Magician","Dark Magician Girl"])(c)],
+      ["Scene condivise","Una scelta di carte che raffigurano i due maghi secondo le fonti iconografiche.",exactNames(["Magician Navigation","Dark Magic Inheritance","Magician's Salvation","The Dark Magicians"])],
+      ["L'allieva nelle illustrazioni","Altre scene con Dark Magician Girl identificate dalla fonte.",exactNames(["Dark Burning Attack","Dark Burning Magic","Dark Magical Curtain","Magicians' Combination","Magicians' Defense","Bond Between Teacher and Student"])]
     ]}
   ];
   const visualLinks=[
     ["Gagagigo","Familiar-Possessed - Eria","L'apparizione è segnalata nella prima illustrazione della carta.","https://yugipedia.com/wiki/Card_Trivia%3AFamiliar-Possessed_-_Eria"],
     ["Gagagigo","Subspace Battle","La fonte individua Gagagigo tra le figure della scena.","https://yugipedia.com/wiki/Card_Artworks%3ASubspace_Battle"],
     ["Gogiga Gagagigo","Oath of Companionship","La fonte riconosce questa forma nell'illustrazione.","https://yugipedia.com/wiki/Card_Trivia%3AOath_of_Companionship"],
-    ["Marauding Captain","Oath of Companionship","La fonte riconosce il capitano nella stessa scena.","https://yugipedia.com/wiki/Card_Trivia%3AOath_of_Companionship"]
+    ["Marauding Captain","Oath of Companionship","La fonte riconosce il capitano nella stessa scena.","https://yugipedia.com/wiki/Card_Trivia%3AOath_of_Companionship"],
+    ...["Mistake","Mistaken Accusation","Mistaken Arrest","Shared Ride","Tour Bus From the Underworld","Tour Bus To Forbidden Realms"].map(name=>["Sangan",name,"Il personaggio è identificato nell'immagine dalla fonte.",trivia("Sangan")]),
+    ...["Goblin of Greed","Supply","Jar of Greed"].map(name=>[name,"Goblin Thief","La figura o un suo oggetto caratteristico è riconosciuto nella scena.",trivia("Goblin Thief")]),
+    ["Goblin of Greed","The Forceful Checkpoint","Il goblin compare nella scena del controllo.",trivia("Goblin Thief")],
+    ["Eria the Water Charmer","Gigobyte","La creatura accompagna Eria nell'illustrazione.",trivia("Eria the Water Charmer")],
+    ["Eria the Water Charmer","Spiritual Water Art - Aoi","Eria è riconosciuta nella scena.",trivia("Eria the Water Charmer")],
+    ["Wynn the Wind Charmer","Petit Dragon","Il piccolo drago è il familiare raffigurato con Wynn.",trivia("Wynn the Wind Charmer")],
+    ["Wynn the Wind Charmer","Spiritual Wind Art - Miyabi","La fonte riconosce Wynn nell'immagine.",trivia("Wynn the Wind Charmer")],
+    ["Aussa the Earth Charmer","Archfiend Marmot of Nefariousness","Il familiare compare accanto ad Aussa.",trivia("Aussa the Earth Charmer")],
+    ["Aussa the Earth Charmer","Spiritual Earth Art - Kurogane","L'immagine è associata ad Aussa.",trivia("Aussa the Earth Charmer")],
+    ["Hiita the Fire Charmer","Fox Fire","Il familiare raffigurato accanto a Hiita.",trivia("Hiita the Fire Charmer")],
+    ["Hiita the Fire Charmer","Spiritual Fire Art - Kurenai","La fonte riconosce Hiita nell'illustrazione.",trivia("Hiita the Fire Charmer")],
+    ...["Magician Navigation","Dark Magic Inheritance","Magician's Salvation","The Dark Magicians"].flatMap(name=>["Dark Magician","Dark Magician Girl"].map(figure=>[figure,name,"La fonte identifica entrambi i maghi nella scena.",trivia(name)])),
+    ...["Dark Burning Attack","Dark Burning Magic","Dark Magical Curtain","Magicians' Combination","Magicians' Defense","Bond Between Teacher and Student"].map(name=>["Dark Magician Girl",name,"La fonte identifica l'allieva nell'immagine.",trivia("Dark Magician Girl")])
+  ];
+  const narrativeLinks=[
+    ["Goblin Thief","The Forceful Checkpoint","La fonte ricostruisce le due scene come episodi collegati.",trivia("Goblin Thief")],
+    ["Tour Bus From the Underworld","Tour Bus To Forbidden Realms","Entrambe appartengono al racconto del viaggio di Sangan secondo la fonte.",trivia("Sangan")],
+    ["Shared Ride","Mistaken Arrest","Due scene associate alle disavventure di Sangan.",trivia("Sangan")],
+    ["Mistake","Mistaken Accusation","Scene incluse nella stessa ricostruzione narrativa comunitaria.",trivia("Sangan")],
+    ["Mistaken Accusation","Mistaken Arrest","Scene collegate alla vicenda di Sangan.",trivia("Sangan")]
   ];
   // Exact, unambiguous title matches only. Quoted labels can still be ambiguous
   // between a card and an archetype; those matches are not asserted as references.
@@ -69,19 +128,22 @@ const Museum = (() => {
         add(out,id,target);add(incoming,target,id);
       }
     }
+    function editorialIndex(links){
     const visual=new Map();
-    for(const [a,b,note,url] of visualLinks){
+    for(const [a,b,note,url] of links){
       const aa=titles.get(titleKey(a)),bb=titles.get(titleKey(b));
       if(aa?.size!==1||bb?.size!==1)continue;
       const x=aa.values().next().value,y=bb.values().next().value;
       if(x===y)continue;
       for(const [from,to] of [[x,y],[y,x]]){if(!visual.has(from))visual.set(from,[]);visual.get(from).push({card:byId.get(to),note,url})}
-    }
+    }return visual;}
+    const visual=editorialIndex(visualLinks),narrative=editorialIndex(narrativeLinks);
     const resolve=ids=>[...(ids||[])].map(id=>byId.get(id)).filter(Boolean);
     const sorted=xs=>xs.sort(dateSort);
     function groups(card){
       const id=String(card.id);
       return [
+        ...(narrative.has(id)?[{id:"narrative",name:"Scene narrative collegate",note:"Episodi della medesima vicenda secondo fonti secondarie. Non sono necessariamente consecutivi.",cards:narrative.get(id).map(v=>v.card),evidence:narrative.get(id)}]:[]),
         ...(visual.has(id)?[{id:"visual",name:"Presenze nelle illustrazioni",note:"Connessioni editoriali segnalate nelle fonti comunitarie, distinte dai riferimenti testuali.",cards:visual.get(id).map(v=>v.card),evidence:visual.get(id)}]:[]),
         {id:"out",name:"Titoli citati",note:"Nomi completi tra virgolette nel testo disponibile, corrispondenti a una sola carta del catalogo.",cards:sorted(resolve(out.get(id)))},
         {id:"in",name:"Carte che citano questa carta",note:"Corrispondenze nominali inverse individuate nel testo delle altre carte.",cards:sorted(resolve(incoming.get(id)))},
@@ -89,7 +151,7 @@ const Museum = (() => {
         {id:"set",name:"Stessa prima espansione",note:"Prima pubblicazione documentata nello stesso prodotto TCG; relazione storica, non narrativa.",cards:sorted(resolve(firstSets.get(card.releaseDate?card.firstSet:"")).filter(c=>String(c.id)!==id))}
       ];
     }
-    return {byId,groups,edges:[...out.values()].reduce((n,s)=>n+s.size,0)};
+    return {byId,groups,edges:[...out.values()].reduce((n,s)=>n+s.size,0),visualEdges:[...visual.values()].reduce((n,s)=>n+s.length,0)/2,narrativeEdges:[...narrative.values()].reduce((n,s)=>n+s.length,0)/2};
   }
   const dateSort=(a,b)=>(a.releaseDate||"9999").localeCompare(b.releaseDate||"9999")||a.name.localeCompare(b.name,"it");
   const year=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||"")?d.slice(0,4):"";
@@ -161,7 +223,7 @@ const Museum = (() => {
     function showAtlas(){
       const card=d.relations.byId.get(chosen);
       if(!card){
-        body.append(el("p","museum-note",num(d.relations.edges)+" riferimenti nominali indicizzati. Seleziona una carta per navigare tra i suoi legami."));
+        body.append(el("p","museum-note",[num(d.relations.edges)+" riferimenti nominali",num(d.relations.visualEdges)+" legami iconografici",num(d.relations.narrativeEdges)+" legami narrativi"].join(" · ")+". Seleziona una carta per esplorare i collegamenti."));
         const q=norm(filter),matches=d.cards.filter(c=>!q||norm([c.name,c.englishName,c.id,c.archetype].join(" ")).includes(q));
         const grid=el("div","atlas-grid");for(const c of matches.slice(0,limit))grid.append(relationTile(c));body.append(grid);
         if(!matches.length)body.append(el("p","museum-empty","Nessuna carta trovata."));
@@ -187,13 +249,13 @@ const Museum = (() => {
     function showJourneys(){
       const [pathId,chNo]=chosen.split("/"),path=d.journeys.find(j=>j.id===pathId);
       if(!path){
-        const grid=el("div","museum-grid");for(const p of d.journeys.filter(p=>norm(p.name+" "+p.description).includes(norm(filter)))){const cards=unique(p.chapters.flatMap(ch=>ch.cards));grid.append(tile(p.name,p.description,p.chapters.length+" capitoli · "+num(cards.length)+" carte",()=>reset("journeys",p.id),"Percorso tematico",cards))}body.append(grid);return;
+        const grid=el("div","museum-grid");for(const p of d.journeys.filter(p=>norm([p.name,p.description,...p.chapters.flatMap(ch=>[ch.name,ch.description,...ch.cards.map(c=>c.name+" "+(c.englishName||""))])].join(" ")).includes(norm(filter)))){const cards=unique(p.chapters.flatMap(ch=>ch.cards));grid.append(tile(p.name,p.description,p.chapters.length+" capitoli · "+num(cards.length)+" carte",()=>reset("journeys",p.id),"Percorso tematico",cards))}if(!grid.children.length)grid.append(el("p","museum-empty","Nessun percorso trovato."));body.append(grid);return;
       }
-      if(chNo!==undefined&&path.chapters[Number(chNo)]){const ch=path.chapters[Number(chNo)];body.append(button("← "+path.name,()=>reset("journeys",path.id)));showCards(ch.name,ch.description,ch.cards);return}
+      if(chNo!==undefined&&path.chapters[Number(chNo)]){const ch=path.chapters[Number(chNo)],nav=el("div","museum-actions");nav.append(button("← "+path.name,()=>reset("journeys",path.id)));if(Number(chNo)>0)nav.append(button("Capitolo precedente",()=>reset("journeys",path.id+"/"+(Number(chNo)-1))));if(Number(chNo)<path.chapters.length-1)nav.append(button("Capitolo successivo",()=>reset("journeys",path.id+"/"+(Number(chNo)+1))));if(path.source)nav.append(link(path.sourceLabel||"Riferimento ufficiale",path.source));body.append(nav);if(!ch.cards.length){body.append(el("h2","museum-title",ch.name),el("p","museum-note",ch.description),el("p","museum-empty","Le carte di questo capitolo non sono presenti nel catalogo disponibile. Consulta la fonte del percorso per approfondire."));return}showCards(ch.name,ch.description,ch.cards);return}
       const cards=unique(path.chapters.flatMap(ch=>ch.cards));
       body.append(el("h2","museum-title",path.name),el("p","museum-note",path.description));
       const tools=el("div","museum-actions");tools.append(el("span","",num(cards.length)+" carte distinte"));if(cards.length)tools.append(button("Salva tutto il percorso",()=>actions.save(cards,path.name),"primary"));if(path.source)tools.append(link(path.sourceLabel||"Riferimento ufficiale",path.source));body.append(tools);
-      const list=el("div","journey-list");for(const [i,ch] of path.chapters.entries()){if(!norm(ch.name+" "+ch.description).includes(norm(filter)))continue;const section=el("section","journey-step"),marker=el("span","journey-marker",String(i+1));section.append(marker,tile(ch.name,ch.description,num(ch.cards.length)+" carte",()=>reset("journeys",path.id+"/"+i),"Capitolo",ch.cards));list.append(section)}body.append(list);
+      const list=el("div","journey-list");for(const [i,ch] of path.chapters.entries()){if(!norm([ch.name,ch.description,...ch.cards.map(c=>c.name+" "+(c.englishName||""))].join(" ")).includes(norm(filter)))continue;const section=el("section","journey-step"),marker=el("span","journey-marker",String(i+1));section.append(marker,tile(ch.name,ch.description,ch.cards.length?num(ch.cards.length)+" carte":"Non presente nel catalogo",()=>reset("journeys",path.id+"/"+i),"Capitolo",ch.cards));list.append(section)}if(!list.children.length)list.append(el("p","museum-empty","Nessun capitolo corrispondente."));body.append(list);
     }
     function paint(){
       body.replaceChildren();let q=norm(filter);
@@ -227,6 +289,7 @@ const Museum = (() => {
     }
     if(chosen)toolbar.prepend(button("← Indietro",()=>reset(mode)));
     if(mode==="shows"&&!chosen)toolbar.append(el("span","museum-toolbar-note",num(d.shows.length)+" mostre"));
+    if(mode==="journeys"&&!chosen)toolbar.append(el("span","museum-toolbar-note",num(d.journeys.length)+" percorsi · "+num(d.journeys.reduce((n,j)=>n+j.chapters.length,0))+" capitoli"));
     input.addEventListener("input",()=>{filter=input.value;limit=60;paint()});
     paint();
   }
