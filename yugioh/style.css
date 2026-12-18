@@ -1362,3 +1362,10 @@ body.market-visible #browse.browse-view{margin-bottom:0!important}body.market-vi
 .face-copy{white-space:pre-line;overflow-wrap:normal;word-break:normal;hyphens:none;text-align:justify;text-align-last:left;font-kerning:normal;font-variant-ligatures:common-ligatures}
 .face-copy-content{display:block;text-align:inherit;text-align-last:left}
 .card[data-frame="normal"] .face-copy{font-style:italic}
+
+/* Keep the title inside the printed name field at every zoom level. */
+.face-title-clip{overflow:hidden;box-sizing:border-box}
+.face-title-wordmark{transform-origin:0 50%;font-synthesis:none}
+.face-title-measure{font-synthesis:none}
+.face-copy{font-synthesis:style;overflow-wrap:break-word}
+.face-copy-content{white-space:pre-line}

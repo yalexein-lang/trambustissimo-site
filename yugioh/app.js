@@ -1027,11 +1027,12 @@ function fitTitle(field) {
   // Preserve printed cap height; condense long titles horizontally instead.
   name.style.setProperty("--title-size", "1");
   name.style.setProperty("--title-condense", "1");
-  const actual = name.getBoundingClientRect().width;
+  const actual = name.offsetWidth;
   if (actual > 0) name.style.setProperty("--title-condense", Math.min(1, Math.max(0, width - .5) / actual));
 }
 
 function setupCopy(field, source, label) {
+  source=String(source||"").replace(/\r\n?/g,"\n").replace(/<br\s*\/?>/gi,"\n").trim();
   const content = item("span", "face-copy-content", source);
   field.append(content);
   copyLayouts.set(field, { content, label, source: source.trim(), page: 0, pages: [] });
@@ -1135,7 +1136,7 @@ function fitDescription(box) {
   const textHeight=Math.floor(height-padding(style,'block'));
   const textWidth=Math.floor(width-padding(style,'inline'));
   state.content.textContent=state.source;
-  const fits=()=>state.content.scrollHeight<=textHeight && state.content.scrollWidth<=textWidth+1;
+  const fits=()=>state.content.scrollHeight<=textHeight+1 && state.content.scrollWidth<=textWidth+1;
   if(!fits()){
     field.style.setProperty('--copy-leading','1.08');
     field.style.setProperty('--copy-spacing','-.012em');
@@ -2631,11 +2632,11 @@ document.addEventListener("keydown", event => {
 });
 
 function refitAfterFonts() {
-  document.querySelectorAll(":is(.stage, .inspect-plane) .face-name").forEach(field => {
+  document.querySelectorAll(".card .face-name").forEach(field => {
     titleLayouts.delete(field);
     fitTitle(field);
   });
-  document.querySelectorAll(":is(.stage, .inspect-plane) .face-box").forEach(box => {
+  document.querySelectorAll(".card .face-box").forEach(box => {
     const state = copyLayouts.get(box.firstElementChild);
     if (state) state.width = 0;
     fitDescription(box);
