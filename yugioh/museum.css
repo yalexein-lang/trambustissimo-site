@@ -148,3 +148,5 @@ body[data-face-language="original"] #museum .museum-italian-face .face-text:not(
 #museum .museum-face-shell>.museum-italian-face{width:100%;height:100%}
 
 .museum-journey-view{position:sticky;top:0;z-index:2;background:var(--panel,#211e20);padding:8px 0}
+
+#tournaments .museum-italian-face{width:100%;height:auto;aspect-ratio:.688;margin:0;overflow:hidden;pointer-events:none}#tournaments .museum-italian-face .foil{display:none}#tournaments .museum-italian-face:has(.face-text[hidden]) .card-print{visibility:hidden}body[data-face-language="original"] #tournaments .face-text:not([hidden]){display:block}
