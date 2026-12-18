@@ -46,8 +46,9 @@ const Lab=(()=>{
     for(const d of decks){const o=el("option","",d.name);o.value=d.id;picker.append(o)}picker.value=selected;
     const bar=el("div","museum-toolbar");bar.append(picker,btn("Apri mazzo",()=>actions.open(group)));root.append(bar);
     picker.onchange=()=>{selected=picker.value;targetsA=new Set();targetsB=new Set();handSize=5;render(root,catalog,decks,actions)};
-    const tabs=el("nav","museum-tabs");for(const [id,title] of [["analysis","Analisi e pescate"],["compare","Confronta mazzi"]]){const b=btn(title,()=>{mode=id;render(root,catalog,decks,actions)});b.setAttribute("aria-pressed",String(mode===id));tabs.append(b)}root.append(tabs);
+    const tabs=el("nav","museum-tabs");for(const [id,title] of [["analysis","Analisi e pescate"],["compare","Confronta mazzi"],["formats","Formati e banlist"]]){const b=btn(title,()=>{mode=id;render(root,catalog,decks,actions)});b.setAttribute("aria-pressed",String(mode===id));tabs.append(b)}root.append(tabs);
     const metrics=el("div","lab-metrics");for(const [label,value] of [["Main",s.main.length],["Extra",s.extra.length],["Side",s.side.length],["Carte diverse (Main)",counts.size]]){const box=el("div","lab-metric");box.append(el("span","",label),el("strong","",String(value)));metrics.append(box)}root.append(metrics);
+    if(mode==="formats"){Formats.render(root,catalog,group,s);return;}
     const all=[...s.main,...s.extra,...s.side],known=all.map(resolve).filter(Boolean),price=actions.estimate(known,all.length);
     const priceText=(p,n)=>p.covered?actions.money(p.value)+" · "+p.covered+"/"+n+" copie quotate":"Nessuna quotazione disponibile";
     function metric(label,value){const x=el("div","lab-stat");x.append(el("span","",label),el("strong","",value));return x}
