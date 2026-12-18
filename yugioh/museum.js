@@ -1513,16 +1513,22 @@ const Museum = (() => {
   const promo=e=>/promo|participation|sneak peek|tournament|championship|prize|giveaway/i.test(e.set||"");
   function groupBy(items,key) { const map=new Map();for(const x of items){const k=key(x);if(!map.has(k))map.set(k,[]);map.get(k).push(x)}return map; }
   function index(catalog) {
-    const cards=catalog.cards.slice().sort(dateSort), sets=new Map();
-    for (const c of cards) for(const name of new Set((c.editions||[]).map(e=>e.set))) {
-      if(!sets.has(name))sets.set(name,[]);sets.get(name).push(c);
-    }
-    return {cards,sets,years:groupBy(catalog.expansions,e=>year(e.date)),shows:exhibitions.map(e=>({...e,cards:cards.filter(e.match)})),
-      variants:cards.filter(c=>new Set(c.printIds||[]).size>1),reprints:cards.filter(c=>new Set((c.editions||[]).map(e=>e.set)).size>1),promos:cards.filter(c=>(c.editions||[]).some(promo)),
-      journeys:journeys.map(j=>({...j,chapters:j.chapters.map(([name,description,match])=>({name,description,cards:cards.filter(match)}))})),relations:relationIndex(cards)};
+    const cards=catalog.cards.slice().sort(dateSort);
+    function lazy(obj,key,compute){Object.defineProperty(obj,key,{enumerable:true,configurable:true,get(){const value=compute();Object.defineProperty(obj,key,{value,enumerable:true});return value}});return obj}
+    const matches=new WeakMap();
+    const select=match=>{if(!matches.has(match))matches.set(match,cards.filter(match));return matches.get(match)};
+    const result={cards,shows:exhibitions.map(e=>lazy({...e},"cards",()=>select(e.match))),
+      journeys:journeys.map(j=>({...j,chapters:j.chapters.map(([name,description,match])=>lazy({name,description},"cards",()=>select(match)))}))};
+    lazy(result,"sets",()=>{const sets=new Map();for(const c of cards)for(const name of new Set((c.editions||[]).map(e=>e.set))){if(!sets.has(name))sets.set(name,[]);sets.get(name).push(c)}return sets});
+    lazy(result,"years",()=>groupBy(catalog.expansions,e=>year(e.date)));
+    lazy(result,"variants",()=>cards.filter(c=>new Set(c.printIds||[]).size>1));
+    lazy(result,"reprints",()=>cards.filter(c=>new Set((c.editions||[]).map(e=>e.set)).size>1));
+    lazy(result,"promos",()=>cards.filter(c=>(c.editions||[]).some(promo)));
+    lazy(result,"relations",()=>relationIndex(cards));
+    return result;
   }
   let cachedCatalog,cached,mode="shows",chosen="",filter="",limit=60;
-  let gallerySort="featured",galleryLimit=48;
+  let gallerySort="featured",galleryLimit=12;
   let showGroup="Tutte",cardLayout="grid",cardColumns=0, galleryLayout="grid";
   try{galleryLayout=localStorage.getItem("duello-museum-gallery")||"grid"}catch{}
   try{cardLayout=localStorage.getItem("duello-museum-layout")||"grid";cardColumns=Math.max(0,Math.min(8,Number(localStorage.getItem("duello-museum-columns")||localStorage.getItem("duello-search-columns"))||0))}catch{}
@@ -1546,8 +1552,9 @@ const Museum = (() => {
   function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
   function button(txt,fn,cls="secondary"){const b=el("button",cls,txt);b.type="button";b.onclick=fn;return b}
   function link(label,url){const a=el("a","museum-source",label);a.href=url;a.target="_blank";a.rel="noopener noreferrer";return a}
+  const faceVisibility=typeof IntersectionObserver==="undefined"?null:new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){faceVisibility.unobserve(entry.target);entry.target.loadFace?.()}},{rootMargin:"180px"});
   function render(root,catalog,actions){
-    actions.clearFaces?.(root);root.replaceChildren();
+    root.querySelectorAll(".museum-face-shell").forEach(n=>faceVisibility?.unobserve(n));actions.clearFaces?.(root);root.replaceChildren();
     const hero=el("header","museum-hero"),heading=el("div");
     heading.append(el("h1","","Museo storico"),el("p","","Esplora la storia del catalogo, i suoi universi e le tracce delle diverse epoche."));
     hero.append(heading);root.append(hero);
@@ -1556,7 +1563,7 @@ const Museum = (() => {
     const d=cached;
     const metrics=el("div","museum-hero-metrics");for(const [n,label] of [[d.shows.length,"Mostre"],[d.journeys.length,"Percorsi"],[d.journeys.reduce((n,j)=>n+j.chapters.length,0),"Capitoli"]]){const m=el("div");m.append(el("strong","",num(n)),el("small","",label));metrics.append(m)}hero.append(metrics);
     const nav=el("nav","museum-tabs");
-    const reset=(next,id="")=>{mode=next;chosen=id;filter="";limit=60;galleryLimit=48;render(root,catalog,actions)};
+    const reset=(next,id="")=>{mode=next;chosen=id;filter="";limit=60;galleryLimit=12;render(root,catalog,actions)};
     for(const [id,title] of [["shows","Mostre"],["journeys","Percorsi"],["atlas","Atlante relazioni"],["timeline","Cronologia TCG"],["prints","Stampe e ristampe"],["families","Archetipi"]]){
       const b=button(title,()=>reset(id));b.setAttribute("aria-pressed",String(mode===id));nav.append(b);
     }
@@ -1567,7 +1574,12 @@ const Museum = (() => {
     const body=el("div");content.append(body);
     toolbar.append(input);
     const sources=el("footer","museum-sources");sources.append(el("span","","Fonti: metadati del catalogo YGOPRODeck. Le mostre esplorative sono selezioni editoriali, non ricostruzioni ufficiali."),link("Database ufficiale TCG","https://www.db.yugioh-card.com/yugiohdb/?request_locale=it"));root.append(sources);
-    function italianFace(c,small=false){return actions.face(c,small)}
+    function italianFace(c,small=false){
+      const wrap=el("div","museum-face-shell");wrap.setAttribute("aria-label",c.name);
+      const load=()=>{if(wrap.isConnected&&!wrap.firstChild)wrap.append(actions.face(c,small))};
+      if(faceVisibility)faceVisibility.observe(wrap);else requestAnimationFrame(load);
+      wrap.loadFace=load;return wrap
+    }
     function showCards(title,description,cards){
       body.append(el("h2","museum-title",title));if(description)body.append(el("p","museum-note",description));
       const matches=cards.filter(c=>norm([c.name,c.englishName,c.archetype,c.id].join(" ")).includes(norm(filter)));
@@ -1609,11 +1621,11 @@ const Museum = (() => {
     }
     function galleryItems(items){
       const bar=el("div","museum-gallerybar"),sort=el("select");sort.setAttribute("aria-label","Ordina raccolte");
-      for(const [id,label] of [["featured","Ordine curatoriale"],["az","Titolo A–Z"],["size","Più carte"]]){const opt=el("option","",label);opt.value=id;sort.append(opt)}sort.value=gallerySort;sort.onchange=()=>{gallerySort=sort.value;galleryLimit=48;paint()};
+      for(const [id,label] of [["featured","Ordine curatoriale"],["az","Titolo A–Z"],["size","Più carte"]]){const opt=el("option","",label);opt.value=id;sort.append(opt)}sort.value=gallerySort;sort.onchange=()=>{gallerySort=sort.value;galleryLimit=12;paint()};
       bar.append(el("span","",num(items.length)+" raccolte"),sort);body.append(bar);
       return [...items].sort((a,b)=>gallerySort==="az"?a.name.localeCompare(b.name,"it"):gallerySort==="size"?b.cards.length-a.cards.length:0);
     }
-    function galleryMore(total){if(total>galleryLimit)body.append(button("Mostra altre raccolte · "+galleryLimit+"/"+total,()=>{galleryLimit+=48;paint()}))}
+    function galleryMore(total){if(total>galleryLimit)body.append(button("Mostra altre raccolte · "+galleryLimit+"/"+total,()=>{galleryLimit+=12;paint()}))}
     function gallery(container){
       const bar=el("div","museum-gallerybar");
       for(const [id,label] of [["grid","Griglia"],["carousel","Carosello"]]){const b=button(label,()=>{galleryLayout=id;try{localStorage.setItem("duello-museum-gallery",id)}catch{}paint()});b.setAttribute("aria-pressed",String(galleryLayout===id));bar.append(b)}
@@ -1660,7 +1672,7 @@ const Museum = (() => {
     function showJourneys(){
       const [pathId,chNo]=chosen.split("/"),path=d.journeys.find(j=>j.id===pathId);
       if(!path){
-        const grid=el("div","museum-grid");for(const p of d.journeys.filter(p=>norm([p.name,p.description,...p.chapters.flatMap(ch=>[ch.name,ch.description,...ch.cards.map(c=>c.name+" "+(c.englishName||""))])].join(" ")).includes(norm(filter)))){const cards=unique(p.chapters.flatMap(ch=>ch.cards));grid.append(tile(p.name,p.description,p.chapters.length+" capitoli · "+num(cards.length)+" carte",()=>reset("journeys",p.id),"Percorso tematico",cards))}if(!grid.children.length)grid.append(el("p","museum-empty","Nessun percorso trovato."));gallery(grid);return;
+        const grid=el("div","museum-grid");for(const p of d.journeys.filter(p=>!filter||norm([p.name,p.description,...p.chapters.flatMap(ch=>[ch.name,ch.description])].join(" ")).includes(norm(filter))).slice(0,galleryLimit)){const cards=unique(p.chapters.flatMap(ch=>ch.cards));grid.append(tile(p.name,p.description,p.chapters.length+" capitoli · "+num(cards.length)+" carte",()=>reset("journeys",p.id),"Percorso tematico",cards))}if(!grid.children.length)grid.append(el("p","museum-empty","Nessun percorso trovato."));gallery(grid);galleryMore(d.journeys.filter(p=>!filter||norm([p.name,p.description,...p.chapters.flatMap(ch=>[ch.name,ch.description])].join(" ")).includes(norm(filter))).length);return;
       }
       if(chNo!==undefined&&path.chapters[Number(chNo)]){const ch=path.chapters[Number(chNo)],nav=el("div","museum-actions");nav.append(button("← "+path.name,()=>reset("journeys",path.id)));if(Number(chNo)>0)nav.append(button("Capitolo precedente",()=>reset("journeys",path.id+"/"+(Number(chNo)-1))));if(Number(chNo)<path.chapters.length-1)nav.append(button("Capitolo successivo",()=>reset("journeys",path.id+"/"+(Number(chNo)+1))));if(path.source)nav.append(link(path.sourceLabel||"Riferimento ufficiale",path.source));body.append(nav);if(!ch.cards.length){body.append(el("h2","museum-title",ch.name),el("p","museum-note",ch.description),el("p","museum-empty","Le carte di questo capitolo non sono presenti nel catalogo disponibile. Consulta la fonte del percorso per approfondire."));return}showCards(ch.name,ch.description,ch.cards);return}
       const cards=unique(path.chapters.flatMap(ch=>ch.cards));
@@ -1671,7 +1683,7 @@ const Museum = (() => {
       const list=el("div","journey-list");for(const [i,ch] of path.chapters.entries()){if(!norm([ch.name,ch.description,...ch.cards.map(c=>c.name+" "+(c.englishName||""))].join(" ")).includes(norm(filter)))continue;const section=el("section","journey-step"),marker=el("span","journey-marker",String(i+1));section.append(marker,tile(ch.name,ch.description,ch.cards.length?num(ch.cards.length)+" carte":"Non presente nel catalogo",()=>reset("journeys",path.id+"/"+i),"Capitolo",ch.cards));list.append(section)}if(!list.children.length)list.append(el("p","museum-empty","Nessun capitolo corrispondente."));gallery(list);
     }
     function paint(){
-      actions.clearFaces?.(body);body.replaceChildren();let q=norm(filter);
+      body.querySelectorAll(".museum-face-shell").forEach(n=>faceVisibility?.unobserve(n));actions.clearFaces?.(body);body.replaceChildren();let q=norm(filter);
       if(mode==="shows"){
         const show=d.shows.find(s=>s.id===chosen);
         if(show){
@@ -1680,7 +1692,7 @@ const Museum = (() => {
           showCards(show.name,show.description,show.cards);return
         }
         const categories=["Tutte",...new Set(d.shows.map(s=>s.group))];
-        const filters=el("div","museum-filters");for(const group of categories){const b=button(group,()=>{showGroup=group;galleryLimit=48;paint()},"museum-filter");b.setAttribute("aria-pressed",String(group===showGroup));filters.append(b)}body.append(filters);
+        const filters=el("div","museum-filters");for(const group of categories){const b=button(group,()=>{showGroup=group;galleryLimit=12;paint()},"museum-filter");b.setAttribute("aria-pressed",String(group===showGroup));filters.append(b)}body.append(filters);
         const grid=el("div","museum-grid");
         const matches=galleryItems(d.shows.filter(s=>(showGroup==="Tutte"||s.group===showGroup)&&norm(s.name+" "+s.group+" "+s.description).includes(q)));
         for(const s of matches.slice(0,galleryLimit))grid.append(tile(s.name,s.description,num(s.cards.length)+" carte",()=>reset("shows",s.id),s.group+(s.editorial?" · Esplorativa":""),s.cards));
@@ -1710,7 +1722,7 @@ const Museum = (() => {
     if(chosen)toolbar.prepend(button("← Indietro",()=>reset(mode)));
     if(mode==="shows"&&!chosen)toolbar.append(el("span","museum-toolbar-note",num(d.shows.length)+" mostre"));
     if(mode==="journeys"&&!chosen)toolbar.append(el("span","museum-toolbar-note",num(d.journeys.length)+" percorsi · "+num(d.journeys.reduce((n,j)=>n+j.chapters.length,0))+" capitoli"));
-    input.addEventListener("input",()=>{filter=input.value;limit=60;galleryLimit=48;paint()});
+    input.addEventListener("input",()=>{filter=input.value;limit=60;galleryLimit=12;paint()});
     paint();
   }
   function selectCard(id){mode="atlas";chosen=String(id);filter="";limit=60;}
