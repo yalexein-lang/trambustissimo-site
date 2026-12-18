@@ -1,0 +1,25 @@
+{
+  "format": "yugilife/card-catalog",
+  "schemaVersion": 2,
+  "source": {
+    "name": "YGOPRODeck API v7",
+    "sha256": "7565d765d90f029a73008ae7a9d14b66d7d747bebfe0799bfda6cda2e9892aa5",
+    "recordCount": 14522
+  },
+  "artworkSource": {
+    "name": "YugiLife audited artwork mapping",
+    "sha256": "e70105e454ec5b9b25139d6b008763387f2a8b2a569f0f1827cb8d26d493a225",
+    "recordCount": 13720,
+    "includedCount": 13702
+  },
+  "catalog": {
+    "file": "catalog-e95e6f921c4e5b45.bin",
+    "encoding": "br",
+    "artifactSha256": "e95e6f921c4e5b455de37a88c44a24eb1ee8eee77f6ae5c05a59118c5a8976a4",
+    "compressedBytes": 771715,
+    "sha256": "fc070ec5c5d52b33c66df975f039a8e65de084e0e249de016b6d09cf2569f6d5",
+    "recordCount": 14398,
+    "uncompressedBytes": 5632960
+  },
+  "rejectedCount": 124
+}

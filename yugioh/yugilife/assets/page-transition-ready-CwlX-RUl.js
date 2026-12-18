@@ -1,0 +1,1 @@
+import{Nn as e,jn as t}from"./preload-helper-CN-28b6g.js";var n=e(t(),1),r=(0,n.createContext)({setReady:()=>void 0,transitioning:!1});function i(e){let{setReady:t}=(0,n.useContext)(r);(0,n.useLayoutEffect)(()=>(t(e),()=>t(!0)),[e,t])}function a(){return(0,n.useContext)(r).transitioning}export{a as n,i as r,r as t};

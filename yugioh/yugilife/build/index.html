@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="icon" href="/yugioh/yugilife/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/yugioh/yugilife/yugilife-logo.svg" />
+    <link rel="apple-touch-icon" href="/yugioh/yugilife/apple-touch-icon.png" />
+    <link rel="manifest" href="/yugioh/yugilife/manifest.webmanifest" />
+    <meta name="application-name" content="Yugilife" />
+    <meta name="apple-mobile-web-app-title" content="Yugilife" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="author" content="Alixsep" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171717" />
+    <!-- seo:start -->
+    <title>Yu-Gi-Oh! card builder · Yugilife</title>
+    <meta name="description" content="Design a custom Yu-Gi-Oh! card: every frame, Pendulum and Link, full art, rich text, and exports up to 8x. Runs in your browser with no account." />
+    <link rel="canonical" href="https://alixsep.github.io/yugilife/build/" />
+    <meta property="og:site_name" content="Yugilife" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Yu-Gi-Oh! card builder · Yugilife" />
+    <meta property="og:description" content="Design a custom Yu-Gi-Oh! card: every frame, Pendulum and Link, full art, rich text, and exports up to 8x. Runs in your browser with no account." />
+    <meta property="og:url" content="https://alixsep.github.io/yugilife/build/" />
+    <meta property="og:image" content="https://alixsep.github.io/yugilife/social-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Yugilife home page: create high quality Yu-Gi-Oh! cards." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- seo:end -->
+    <script>
+      // Links from before path routing used `#/build`, `#/blog/…`. Move them onto the real path
+      // before the app reads the location, so every shared link still opens the right page.
+      if (location.hash.startsWith("#/")) {
+        history.replaceState(null, "", "/yugioh/yugilife/" + location.hash.slice(2))
+      }
+    </script>
+    <script>
+      ;(() => {
+        try {
+          const raw = localStorage.getItem("yugilife-preferences")
+          const parsed = raw ? JSON.parse(raw) : null
+          const state = parsed?.state ?? parsed
+          const storedTheme = state?.theme ?? localStorage.getItem("yugilife-theme")
+
+          if (storedTheme === "light" || storedTheme === "dark") {
+            document.documentElement.classList.add(storedTheme)
+          }
+        } catch {}
+      })()
+    </script>
+    <script type="module" crossorigin src="/yugioh/yugilife/assets/index-RGsWxLOk.js"></script>
+    <link rel="modulepreload" crossorigin href="/yugioh/yugilife/assets/preload-helper-CN-28b6g.js">
+    <link rel="modulepreload" crossorigin href="/yugioh/yugilife/assets/preview-viewport-DQJtbh1J.js">
+    <link rel="modulepreload" crossorigin href="/yugioh/yugilife/assets/page-transition-ready-CwlX-RUl.js">
+    <link rel="modulepreload" crossorigin href="/yugioh/yugilife/assets/release-flag-AYNZ5F-r.js">
+    <link rel="modulepreload" crossorigin href="/yugioh/yugilife/assets/arrow-up-right-BwvbYSeQ.js">
+    <link rel="stylesheet" crossorigin href="/yugioh/yugilife/assets/index-C0uE5nSO.css">
+      <script defer src="/yugioh/yugilife/duello-bridge.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+<main>
+<h1>Yu-Gi-Oh! card builder</h1>
+<p>Design a custom Yu-Gi-Oh! card in your browser. This page needs JavaScript.</p>
+</main>
+</noscript>
+  </body>
+</html>

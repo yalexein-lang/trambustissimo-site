@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="icon" href="/yugioh/yugilife/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/yugioh/yugilife/yugilife-logo.svg" />
+    <link rel="apple-touch-icon" href="/yugioh/yugilife/apple-touch-icon.png" />
+    <link rel="manifest" href="/yugioh/yugilife/manifest.webmanifest" />
+    <meta name="application-name" content="Yugilife" />
+    <meta name="apple-mobile-web-app-title" content="Yugilife" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="author" content="Alixsep" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171717" />
+    <!-- seo:start -->
+    <title>Multilingual support for TCG and OCG cards · Yugilife</title>
+    <meta name="description" content="Yugilife now makes cards in nine languages: the six TCG ones, plus Japanese, Korean, and Simplified Chinese, each calibrated against real printed cards." />
+    <link rel="canonical" href="https://alixsep.github.io/yugilife/blog/multilingual-support-for-tcg-and-ocg-cards/" />
+    <meta property="og:site_name" content="Yugilife" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Multilingual support for TCG and OCG cards · Yugilife" />
+    <meta property="og:description" content="Yugilife now makes cards in nine languages: the six TCG ones, plus Japanese, Korean, and Simplified Chinese, each calibrated against real printed cards." />
+    <meta property="og:url" content="https://alixsep.github.io/yugilife/blog/multilingual-support-for-tcg-and-ocg-cards/" />
+    <meta property="og:image" content="https://alixsep.github.io/yugilife/social-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Yugilife home page: create high quality Yu-Gi-Oh! cards." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="article:published_time" content="2026-12-13" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","author":{"@id":"https://alixsep.github.io/yugilife/#author","@type":"Person","name":"Alixsep","sameAs":["https://github.com/alixsep","https://www.instagram.com/alixsepofficial/","https://www.deviantart.com/alixsep"],"url":"https://github.com/alixsep"},"datePublished":"2026-12-13","description":"Yugilife now makes cards in nine languages: the six TCG ones, plus Japanese, Korean, and Simplified Chinese, each calibrated against real printed cards.","headline":"Multilingual support for TCG and OCG cards","image":"https://alixsep.github.io/yugilife/social-card.jpg","isPartOf":{"@id":"https://alixsep.github.io/yugilife/#website"},"mainEntityOfPage":"https://alixsep.github.io/yugilife/blog/multilingual-support-for-tcg-and-ocg-cards/","url":"https://alixsep.github.io/yugilife/blog/multilingual-support-for-tcg-and-ocg-cards/"}</script>
+    <!-- seo:end -->
+    <script>
+      // Links from before path routing used `#/build`, `#/blog/…`. Move them onto the real path
+      // before the app reads the location, so every shared link still opens the right page.
+      if (location.hash.startsWith("#/")) {
+        history.replaceState(null, "", "/yugioh/yugilife/" + location.hash.slice(2))
+      }
+    </script>
+    <script>
+      ;(() => {
+        try {
+          const raw = localStorage.getItem("yugilife-preferences")
+          const parsed = raw ? JSON.parse(raw) : null
+          const state = parsed?.state ?? parsed
+          const storedTheme = state?.theme ?? localStorage.getItem("yugilife-theme")
+
+          if (storedTheme === "light" || storedTheme === "dark") {
+            document.documentElement.classList.add(storedTheme)
+          }
+        } catch {}
+      })()
+    </script>
+    <script type="module" crossorigin src="/yugioh/yugilife/assets/index-RGsWxLOk.js"></script>
+    <link rel="modulepreload" crossorigin href="/yugioh/yugilife/assets/preload-helper-CN-28b6g.js">
+    <link rel="modulepreload" crossorigin href="/yugioh/yugilife/assets/preview-viewport-DQJtbh1J.js">
+    <link rel="modulepreload" crossorigin href="/yugioh/yugilife/assets/page-transition-ready-CwlX-RUl.js">
+    <link rel="modulepreload" crossorigin href="/yugioh/yugilife/assets/release-flag-AYNZ5F-r.js">
+    <link rel="modulepreload" crossorigin href="/yugioh/yugilife/assets/arrow-up-right-BwvbYSeQ.js">
+    <link rel="stylesheet" crossorigin href="/yugioh/yugilife/assets/index-C0uE5nSO.css">
+      <script defer src="/yugioh/yugilife/duello-bridge.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+<main>
+<article>
+<h1>Multilingual support for TCG and OCG cards</h1>
+<p><time datetime="2026-12-13">2026-12-13</time> · Alixsep</p>
+<p>Until now, Yugilife made cards only in English, but Konami prints cards in eight more languages. With today's release, Yugilife adds full support for all nine official languages: English, French, German, Italian, Spanish, and Portuguese from the TCG, and Japanese, Korean, and Simplified Chinese from the OCG.</p>
+<h2>Picking a language</h2>
+<p>In the editor, you can pick a language the same way you pick anything else on a card. Your card keeps the language it was made in, and reopening it brings it back in the same language.</p>
+<p>The six TCG languages print the same card face, so switching between them is instant. What changes is everything the template prints for you: the attribute word above the symbol (DARK, TÉNÈBRES, FINSTERNIS…), the Spell and Trap label, and the 1st Edition and Limited Edition suggestions, which are spelled differently in every language. Your own text is never touched, because a translation can't be derived from what you typed.</p>
+<p>Japanese, Korean, and Chinese are different. Each of them prints its own face, with its own fonts, layout details, and brackets. Switching a card to one of them moves it to that face in place. Everything you changed carries over wherever the new face can take it, and if something would be lost, like the edition line Japanese cards don't have, Yugilife asks before doing it.</p>
+<h2>Why every OCG language has its own face</h2>
+<p>The apparently obvious design decision would be one template with a language setting. But moving forward with that would either bloat the template with every language's fonts or break the rule that a template is one self-contained file. If all the fonts lived in one template, everyone would download all of them, even people who only ever make English cards. Lazy-loading the fonts instead would mean downloading parts of the template separately.</p>
+<p>A shared template would also totally mess up versioning. For example, if something changed in Chinese, a user who only makes Spanish cards would see an update for the template even though it wouldn't make any visual difference for them.</p>
+<p>So each OCG language is its own face, with only its own fonts.</p>
+<p>There's still a case for grouping the locales, though. If we have 10 series and 10 locales, separate faces give us 100 templates to version separately. With one template per series, we'd have 10 packages, each with 10 language variants. The cost worth watching is how often one fix has to be copied across faces.</p>
+<p>Another cost is that the faces repeat some of each other's configuration. Repetition is almost always a dirty decision, but here it's the least bad option on the table (one of those cases that makes it “almost always”). It saves us from adding so many language-specific overrides for each element. For example, the effect text might sit at x = 400 px by default and x = 398 px in Japanese. The numbers are made up. If we run into a more complicated visual quirk in one language later, we can handle it in that face's own layout. That could save us from having to build a more complex override into a shared template. This still fits YAGNI. The packaging and versioning issues already justify separate faces.</p>
+<p>Relative tuning of values has been rejected by a hard no. This is also why templates don't inherit from a generic layout. Changing a parent node would propagate the change to all its descendants, and that would be chaotic.</p>
+<p>A face is downloaded the first time a card needs it. If you want one ahead of time, the Template tab lists every official template with an install button that asks before downloading anything.</p>
+<p>Traditional Chinese cards were printed from 2014 to 2016 and then discontinued, so Yugilife doesn't make them for now.</p>
+<h2>Ruby</h2>
+<p>Japanese cards print small readings over the kanji, called ruby, in the name, the type line, the card text, the attribute, and the Spell and Trap label. Yugilife now supports ruby anywhere you can type text, with the <code>&lt;ruby&gt;</code> tag:</p>
+<pre><code>&lt;ruby text=&quot;ブルーアイズ・ホワイト・ドラゴン&quot;&gt;青眼の白龍&lt;/ruby&gt;</code></pre>
+<p>Ruby never moves the text under it. The line is laid out and fitted first, and the readings go on top afterwards, so adding a reading can never push a word onto the next line.</p>
+<p>There is one detail where Yugilife deliberately breaks the Japanese typesetting standard. When a reading is shorter than the kanji under it, JIS X 4051 spreads it 1:2:1, with half a gap at each end. Printed Yu-Gi-Oh! cards spread it 1:1:1, with a full gap at both ends too. I measured it on a high-resolution scan, and Yugilife does what the cards do.</p>
+<p>Readings also keep their own color. On a printed card, the reading over a gold, silver, or foil name stays in the frame's plain title color: black on most monsters, white on Spells, Traps, Xyz, and Link monsters. Yugilife does the same, so recoloring a name leaves its readings alone. To color a reading yourself, give the tag a <code>color</code>:</p>
+<pre><code>&lt;ruby text=&quot;ごう&quot; color=&quot;#ffffff&quot;&gt;強&lt;/ruby&gt;</code></pre>
+<p>Korean cards use ruby too, but only over the attribute (어둠 over 闇) and sometimes the name.</p>
+<p>Simplified Chinese cards don't use ruby at all. Even the attribute is just the character, with nothing over it.</p>
+<h2>Calibrated against real prints</h2>
+<p>Japanese text has no spaces to break on, so line breaking follows the Unicode rules: a line never starts with a closing bracket or a small kana, and never ends with an opening one. The text is justified, so both edges of the box line up. The card text uses a font derived from the one Konami uses, adjusted to match the printed spacing, and the script that builds it produces the same bytes every time.</p>
+<p>Korean cards look a lot like Japanese ones, but they are not Japanese cards with Korean text in them. They use different fonts for the name, the type line, and the card text, and plain square brackets: <code>[드래곤족 / 효과]</code> and <code>[마법 카드]</code>. They also have a 1st Edition line and an English copyright line, like TCG cards. Some things I didn't expect: the name is printed taller and narrower than its font draws it, so Yugilife compresses it to match, and the Spell and Trap label is stretched wide with no extra letter spacing.</p>
+<p>Simplified Chinese cards look the most different of the three, because the name and the card text are set in a Kai typeface, a regular script that still looks written with a brush. They use the same 【】 brackets as Japanese cards, <code>【龙族/灵摆/效果】</code> and <code>【魔法卡】</code>, but with a plain slash between types, and like Japanese cards they have no edition line.</p>
+<p>The font took the most work. Simplified Chinese card makers use a newer edition of a 2002 Kai font, so I compared the two glyph by glyph. Every Chinese character is identical. What changed is everything around them: the punctuation is narrowed to half width so a line of text isn't full of gaps, and the Latin letters and digits are proportional instead of fixed width. So Yugilife rebuilds the newer edition from the 2002 one. A script narrows and moves the punctuation, swaps in proportional Latin letters and digits from a sibling font, and like the Japanese one, produces the same bytes every time. It is also the largest font Yugilife has: over 20 MB, and about 8 MB compressed, which is exactly why it lives in its own face.</p>
+<h2>Faster checks</h2>
+<p>This one is for anyone working on Yugilife itself. The full check, which runs every test, used to take over four minutes. Now it takes about a hundred seconds.</p>
+<p>Most of that time was converting fonts and images. Every build re-encoded the same multi-megabyte fonts from scratch. Now each conversion is cached by the exact bytes it came from, so a font is only converted again when it actually changes. The template build went from 93 seconds to about 2.</p>
+<p>The rest came from running things at the same time. Lint, type checking, unit tests, the Rust tests, and the visual tests run together, and the browser tests run after them on their own, because they are the only ones that get flaky under load.</p>
+<h2>The rest</h2>
+<p>A lot of this release happened under the hood. I went through the app looking for things written more than once, and found plenty. Worse, some of the copies had already drifted apart. Each one now has a single implementation:</p>
+<ul><li>Browser storage. The templates, references, card catalog, and inventory each opened their own IndexedDB connections. Now they share one per database, and it steps aside when another tab needs to upgrade instead of blocking it.</li><li>Data URLs. The editor and the template importer parsed them differently, so a file one accepted, the other could reject. They now use the same, stricter parser.</li><li>Downloads. Artworks and the card catalog read streamed responses with their own copies of the size checks, and one of the fallback paths skipped them entirely. Now there is one reader, with the checks on every path.</li><li>Menus and popups. Popups closed after 120, 150, or 160 ms depending on which one you opened. The hover highlight slid in from the checked item in some menus and from nowhere in others. The dropdown moved focus with Left and Right while the checkbox group didn't. Now they all behave the same, and a vertical menu moves with Up and Down, as WAI-ARIA describes.</li><li>The color picker turned a typed hue of 360 into 0 while a dragged one stayed</li><li>Now 360 stays</li><li>360.</li><li>Smaller helpers like clamping a value and merging refs had nine and thirteen hand-written copies.</li><li>The Rust side reads a template from its folder in one place instead of two.</li></ul>
+<p>Some of the smaller things:</p>
+<ul><li>A missing image in the inventory is now reported as an error, instead of quietly switching your whole inventory to session-only storage.</li><li>Unused code is gone, including an icon table with about 40 entries nothing used.</li><li>Ruby sizes and offsets are calibrated separately for the name, the attribute, the Spell and Trap label, the type line, and the card text.</li><li>The fonts derived for the templates now live with the scripts that build them.</li><li>Node.js 26 and pnpm 12 are now pinned, with an <code>.nvmrc</code>.</li></ul>
+</article>
+</main>
+</noscript>
+  </body>
+</html>

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="icon" href="/yugioh/yugilife/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/yugioh/yugilife/yugilife-logo.svg" />
+    <link rel="apple-touch-icon" href="/yugioh/yugilife/apple-touch-icon.png" />
+    <link rel="manifest" href="/yugioh/yugilife/manifest.webmanifest" />
+    <meta name="application-name" content="Yugilife" />
+    <meta name="apple-mobile-web-app-title" content="Yugilife" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="author" content="Alixsep" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171717" />
+    <!-- seo:start -->
+    <title>Full art layout support, autocomplete for official cards, and more · Yugilife</title>
+    <meta name="description" content="Filling in a card by hand is tedious, and cutting out its artwork for full art is worse. The new card search and masking workspace handle both." />
+    <link rel="canonical" href="https://alixsep.github.io/yugilife/blog/full-art-autocomplete-and-more/" />
+    <meta property="og:site_name" content="Yugilife" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Full art layout support, autocomplete for official cards, and more · Yugilife" />
+    <meta property="og:description" content="Filling in a card by hand is tedious, and cutting out its artwork for full art is worse. The new card search and masking workspace handle both." />
+    <meta property="og:url" content="https://alixsep.github.io/yugilife/blog/full-art-autocomplete-and-more/" />
+    <meta property="og:image" content="https://alixsep.github.io/yugilife/social-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Yugilife home page: create high quality Yu-Gi-Oh! cards." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="article:published_time" content="2026-09-23" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","author":{"@id":"https://alixsep.github.io/yugilife/#author","@type":"Person","name":"Alixsep","sameAs":["https://github.com/alixsep","https://www.instagram.com/alixsepofficial/","https://www.deviantart.com/alixsep"],"url":"https://github.com/alixsep"},"datePublished":"2026-09-23","description":"Filling in a card by hand is tedious, and cutting out its artwork for full art is worse. The new card search and masking workspace handle both.","headline":"Full art layout support, autocomplete for official cards, and more","image":"https://alixsep.github.io/yugilife/social-card.jpg","isPartOf":{"@id":"https://alixsep.github.io/yugilife/#website"},"mainEntityOfPage":"https://alixsep.github.io/yugilife/blog/full-art-autocomplete-and-more/","url":"https://alixsep.github.io/yugilife/blog/full-art-autocomplete-and-more/"}</script>
+    <!-- seo:end -->
+    <script>
+      // Links from before path routing used `#/build`, `#/blog/…`. Move them onto the real path
+      // before the app reads the location, so every shared link still opens the right page.
+      if (location.hash.startsWith("#/")) {
+        history.replaceState(null, "", "/yugioh/yugilife/" + location.hash.slice(2))
+      }
+    </script>
+    <script>
+      ;(() => {
+        try {
+          const raw = localStorage.getItem("yugilife-preferences")
+          const parsed = raw ? JSON.parse(raw) : null
+          const state = parsed?.state ?? parsed
+          const storedTheme = state?.theme ?? localStorage.getItem("yugilife-theme")
+
+          if (storedTheme === "light" || storedTheme === "dark") {
+            document.documentElement.classList.add(storedTheme)
+          }
+        } catch {}
+      })()
+    </script>
+    <script type="module" crossorigin src="/yugioh/yugilife/assets/index-RGsWxLOk.js"></script>
+    <link rel="modulepreload" crossorigin href="/yugioh/yugilife/assets/preload-helper-CN-28b6g.js">
+    <link rel="modulepreload" crossorigin href="/yugioh/yugilife/assets/preview-viewport-DQJtbh1J.js">
+    <link rel="modulepreload" crossorigin href="/yugioh/yugilife/assets/page-transition-ready-CwlX-RUl.js">
+    <link rel="modulepreload" crossorigin href="/yugioh/yugilife/assets/release-flag-AYNZ5F-r.js">
+    <link rel="modulepreload" crossorigin href="/yugioh/yugilife/assets/arrow-up-right-BwvbYSeQ.js">
+    <link rel="stylesheet" crossorigin href="/yugioh/yugilife/assets/index-C0uE5nSO.css">
+      <script defer src="/yugioh/yugilife/duello-bridge.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+<main>
+<article>
+<h1>Full art layout support, autocomplete for official cards, and more</h1>
+<p><time datetime="2026-09-23">2026-09-23</time> · Alixsep</p>
+<p>The convenience of Yugilife users is always a priority to me. There are more than 14,000 official Yu-Gi-Oh! cards, and I don't want anyone wasting time filling in fields when it can be automated.</p>
+<p>Yugilife now has a searchable database of 14,000+ real Yu-Gi-Oh! cards, and picking a card from that database fills in every field and downloads its official artwork for you. There is also support for the full art layout, along with an artwork masking workspace, per-field text color and outline, and stickers.</p>
+<h2>Full art</h2>
+<p>Yu-Gi-Oh! got a full art layout in 2026. Konami calls it Overframe in the OCG and extended art in the TCG. The artwork covers the whole card instead of sitting in a box, and the frame, the name, the effect box, and the stats sit on top.</p>
+<p>The artwork mask is the main requirement for full art because it separates the foreground from the background, letting the foreground extend beyond the artwork frame while the rest stays behind it. Official artworks come with precomputed masks from Yugilife's database, and users can still adjust them in the editor, or create a mask from scratch for custom artwork. How those precomputed masks are produced is covered in <a href="https://alixsep.github.io/yugilife/blog/generating-alpha-masks-for-yugioh-artworks/">a separate post</a>.</p>
+<h2>Autocomplete for official cards</h2>
+<p>Yugilife now ships with a database of almost every official card. You search a name on the Build page and pick the one you want.</p>
+<p>Picking one does everything at once. It fills the name, the type line, the description, the ATK and DEF or the Link rating and arrows, the attribute, the level or rank or scales, the set code, the passcode. Then it downloads that card's official artwork and its alpha mask, and puts them on the card. If a card has more than one artwork, you get to choose between them.</p>
+<p>The catalog is one compressed binary file. It is downloaded once, verified against a SHA-256 of both the compressed artifact and the decoded text, stored in your browser, and parsed inside a Web Worker so it does not block the UI. Searching also happens in that worker. If a newer catalog is published, the app checks for it and updates; if you are offline, the saved one still works.</p>
+<p>The artworks themselves are not in the catalog or the repository. They are fetched only when you pick a card, as two separate bundles: the image and the alpha. Each bundle is verified, and every asset inside it is checked against its own SHA-256 before anything is drawn.</p>
+<h2>Inventory</h2>
+<p>The Inventory has been redesigned. It is a gallery of your saved cards, and the card you are on carries its own controls: edit, duplicate, delete, with its template and the date you last changed it underneath.</p>
+<p>The Inventory can now regenerate all of its previews in one pass, which matters after a template change: your saved cards were rendered with the old template, and now they are not. It also migrates each card to the current template as it goes. The update reports its progress where you started it, and you can stop it at any point; the cards it already finished keep their new previews.</p>
+<h2>An artwork masking workspace</h2>
+<p>Automatic masks are not always right. Sometimes the model misses a corner, keeps a piece of background glow, or decides the magic circle behind the character is background. And sometimes you are not using an official artwork at all: you are using your own drawing, a render, or something else you want to use.</p>
+<p>The new masking workspace gives you two ways to create a mask. If you already have an alpha mask from another editor or tool, you can upload it as a grayscale image and Yugilife will use it directly to separate the foreground from the background. Otherwise, you can use dot masking: place plus points on what you want to keep and minus points on what you want to remove, set their sizes, and let the segmentation engine work out the coverage from them.</p>
+<p>It is an interactive selection tool, not a &quot;remove background&quot; button, so you stay in control of what is kept. That is deliberate: the masking workspace does not depend on any external APIs.</p>
+<p>On top of whichever mask you end up with, there is mask anti-aliasing and a mask glow. Artwork zoom and position controls are also shared between the normal and full art layers.</p>
+<p>All the heavy work runs in dedicated workers using checked-in WebAssembly kernels. The segmentation graph, smoothing, glow, and PNG encoding never run on the UI thread. Live previews are coalesced, so a fast series of edits does not queue up an equally fast series of renders. And if a mask is still being computed, saving or exporting will wait rather than quietly writing a half-finished result.</p>
+<h2>Text color and outline</h2>
+<p>Every text field on the card can now have its own color, outline color, and outline width, with a reset to return to the template defaults.</p>
+<p>This is especially important for full art cards, where the card name can sit directly over the artwork. Konami uses white text with a black outline for these cards so the name remains readable regardless of what is behind it.</p>
+<h2>Stickers (Security foil)</h2>
+<p>Yu-Gi-Oh! cards have a small security foil in the bottom-right corner, commonly known as the Eye of Anubis hologram. Yugilife now includes it as well, with thirteen variants to choose from.</p>
+<h2>Jump to a field by double-clicking it</h2>
+<p>Double-click any text on the card preview and the editor focuses that field's input, scrolling it into view if it is off screen. Double-clicking anywhere else on the preview resets the zoom and position.</p>
+<h2>Turning off the custom cursor</h2>
+<p>Yugilife draws its own cursor: a ring that reacts to whatever is under it. Not everyone wants that, so the settings menu in the header now has a Cursor option with two choices, Custom and Native. Native hands the pointer back to your operating system, and the choice is remembered in your browser.</p>
+<p>It was already off on touch devices and for anyone who asks for reduced motion. This is the switch for everyone else.</p>
+<h2>The rest</h2>
+<p>Some of the smaller things:</p>
+<ul><li>Advanced mode now groups its settings into categories by what each control acts on, and every category says how many of its choices depart from the template.</li><li>Advanced mode also gained diagnostics: exact bounding boxes, text interaction boxes, original textures, alpha mask export, and render logging. Useful for debugging and calibrating templates.</li><li>Sliders support a non-linear scale where the small end of a range needs finer control, like the 4 to 128 pixel pin size in the masking workspace.</li><li>Color controls pick a readable foreground automatically by contrast rather than by guessing.</li><li>Release posts now carry a flag and a link to their publishing commit, and the blog has pagination.</li></ul>
+</article>
+</main>
+</noscript>
+  </body>
+</html>

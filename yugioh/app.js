@@ -1260,7 +1260,7 @@ function showView(next) {
   if (next === "search") {let saved;try{saved=JSON.parse(localStorage.getItem("duello-search-position")||"null");}catch{}const restore=changed&&saved&&saved.q===query.value&&saved.type===type&&saved.rarity===rarityFilter;if(restore)resultLimit=Math.max(resultLimit,Math.min(catalog?.cards.length||resultLimit,saved.limit||0));renderSearch();if(restore)requestAnimationFrame(()=>{window.scrollTo(0,saved.y||0);paintSearchWindow()});}
   if (next === "collections") renderCollections();
   if (next === "museum") renderMuseum();
-  if (next === "studio") window.CardStudio.open();
+  if (next === "studio") CardWorkspace.open();
   if (next === "lab") renderLab();
   if (next === "arena") renderArena();
 }

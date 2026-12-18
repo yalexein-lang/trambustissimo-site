@@ -3,3 +3,64 @@
 .studio-workspace{display:grid;grid-template-columns:minmax(180px,230px) minmax(270px,1fr) minmax(270px,370px);gap:16px;align-items:start}.studio-panel{background:#1d1d23;border:1px solid #ffffff18;border-radius:12px;padding:14px;min-width:0}.studio-panel h2{font-size:15px;margin:0 0 12px}.studio-library{display:grid;gap:6px;max-height:65vh;overflow:auto}.studio-project{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:#ffffff08;border:1px solid transparent;border-radius:8px;padding:10px;color:inherit;overflow:hidden}.studio-project[aria-current=true]{border-color:#d6b77d;background:#d6b77d18}.studio-project small{opacity:.7}.studio-preview{display:grid;justify-items:center;gap:12px;background:radial-gradient(ellipse at 50% 40%,#282a35,#15151a);min-height:480px}.studio-preview img{width:min(100%,345px);height:auto;aspect-ratio:59/86;object-fit:contain;filter:drop-shadow(0 13px 15px #0008)}.studio-preview-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.studio-fields{display:grid;gap:12px}.studio-fields label{display:grid;gap:5px;font-size:12px;color:#c7c7cc}.studio-fields input,.studio-fields select,.studio-fields textarea{width:100%;min-width:0;padding:9px 10px;border:1px solid #ffffff26;border-radius:7px;background:#141419;color:#f5f5f5;font:inherit;box-sizing:border-box}.studio-fields textarea{resize:vertical;min-height:105px}.studio-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.studio-status{font-size:12px;color:#c6c6d1;min-height:18px;text-align:center}.studio-count{font-size:12px;color:#aaa;margin-bottom:10px}.studio-library-footer{display:grid;gap:8px;margin-top:12px}.studio-fields input[type=color]{height:38px;padding:3px}.studio-fields input[type=file]{font-size:11px}.studio-warning{font-size:12px;color:#e3b764;line-height:1.4}.studio-workspace button:disabled{opacity:.5;cursor:wait}
 @media(max-width:1000px){.studio-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.studio-workspace .studio-projects{grid-column:1/-1}.studio-library{display:flex;max-height:100px;overflow:auto}.studio-project{min-width:130px}.studio-library-footer{display:flex;flex-wrap:wrap}.studio-preview{min-height:0}}
 @media(max-width:650px){.studio-workspace{grid-template-columns:1fr;gap:10px}.studio-preview img{width:min(100%,260px)}.studio-panel{padding:10px}.studio-heading{gap:9px}.card-studio{padding-bottom:90px!important}.studio-preview{min-height:0}}
+
+.studio-tabs { margin-bottom: 16px; }
+.studio-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; font-size: .875rem; }
+.studio-toolbar a { color: var(--gold); }
+.studio-toolbar button:disabled { opacity: .55; }
+#studio-editor {
+  display: block;
+  width: 100%;
+  height: max(540px, calc(100dvh - 200px));
+  border: 1px solid #ffffff26;
+  border-radius: 12px;
+  background: #17171b;
+}
+.studio-print-controls { max-width: 760px; margin: 0 auto 20px; }
+.studio-print-controls > label { display: block; margin-bottom: 10px; }
+.studio-print-controls p { font-size: .875rem; color: var(--muted); }
+.studio-print-controls input { max-width: 100%; }
+.studio-print-files { padding: 0; list-style: none; }
+.studio-print-files li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  padding: 6px 0;
+}
+.studio-print-files li span { overflow-wrap: anywhere; }
+.studio-print-files label { display: flex; align-items: center; gap: 6px; }
+.studio-print-files input { width: 3.25rem; }
+#studio-print-output { display: none; }
+#studio-print-preview { display: grid; justify-items: center; gap: 16px; }
+#studio-print-preview .studio-print-page {
+  display: grid;
+  align-content: start;
+  justify-content: center;
+  grid-template-columns: repeat(3, 28.095238%);
+  column-gap: .952381%;
+  row-gap: .673401%;
+  width: min(100%, 410px);
+  aspect-ratio: 210 / 297;
+  background: white;
+  box-sizing: border-box;
+}
+#studio-print-preview .studio-print-page img:nth-child(-n+3) { margin-top: 16.949153%; }
+.studio-print-page img { width: 100%; aspect-ratio: 59 / 86; object-fit: contain; outline: 1px solid #999; }
+
+@page duello-card-sheet { size: A4 portrait; margin: 10mm; }
+@media print {
+  body.studio-printing { display: block !important; height: auto !important; margin: 0; padding: 0; overflow: visible !important; background: white; }
+  body.studio-printing > :not(#studio-print-output) { display: none !important; }
+  body.studio-printing > #studio-print-output { display: block; }
+  #studio-print-output .studio-print-page {
+    page: duello-card-sheet;
+    display: grid;
+    justify-content: center;
+    grid-template-columns: repeat(3, 59mm);
+    gap: 2mm;
+    break-inside: avoid;
+  }
+  #studio-print-output .studio-print-page + .studio-print-page { break-before: page; }
+  #studio-print-output img { display: block; width: 59mm; height: 86mm; outline-width: .15mm; }
+}

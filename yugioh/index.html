@@ -23,9 +23,10 @@
   <script defer src="arena.js?v=8"></script>
   <link rel="stylesheet" href="frontiere.css?v=5">
   <script defer src="card-studio.js?v=2"></script>
-  <script defer src="app.js?v=34.93"></script>
+  <script defer src="card-workspace.js?v=2"></script>
+  <script defer src="app.js?v=34.95"></script>
   <link rel="stylesheet" href="museum.css?v=6">
-  <link rel="stylesheet" href="card-studio.css?v=2">
+  <link rel="stylesheet" href="card-studio.css?v=4">
   <script defer src="community.js?v=11"></script>
   <script defer src="account.js?v=11"></script>
 </head>
@@ -149,10 +150,41 @@
       <div id="collection-list"></div>
     </section>
     <section id="museum" class="view listing" hidden aria-label="Museo storico"></section>
-    <section id="studio" class="view listing card-studio" hidden aria-label="Editor carte personalizzate">
-      <header class="studio-heading"><div><h1>Studio carte</h1><p>Progetta carte originali in italiano · 59 × 86 mm</p></div><div class="studio-actions"><button class="secondary" id="studio-new">Nuova carta</button><button class="secondary" id="studio-backup">Esporta progetti</button><button class="secondary" id="studio-import">Importa progetti</button></div></header>
-      <div id="studio-workspace" class="studio-workspace"></div>
-      <p class="studio-attribution">Carte personalizzate non ufficiali. Usa illustrazioni e testi tuoi o autorizzati. I progetti sono salvati in questo browser; non sono ancora sincronizzati con il profilo.</p>
+    <section id="studio" class="view listing card-studio" hidden aria-labelledby="studio-title">
+      <header class="studio-heading"><h1 id="studio-title">Crea carta</h1></header>
+      <nav class="front-tabs studio-tabs" aria-label="Strumenti per carte personalizzate">
+        <button type="button" class="secondary" data-studio-mode="yugilife" aria-controls="studio-yugilife" aria-pressed="true">Editor Yu-Gi-Oh!</button>
+        <button type="button" class="secondary" data-studio-mode="print" aria-controls="studio-print" aria-pressed="false">Stampa A4</button>
+        <button type="button" class="secondary" data-studio-mode="original" aria-controls="studio-original" aria-pressed="false">Studio carte</button>
+      </nav>
+      <section id="studio-yugilife">
+        <div class="studio-toolbar">
+          <button type="button" class="primary" id="studio-print-current" disabled>Aggiungi carta alla stampa A4</button>
+          <a href="/yugioh/yugilife/build/" target="_blank" rel="noopener noreferrer">Apri l’editor in una scheda ↗</a>
+          <a href="/yugioh/yugilife/source.html" target="_blank" rel="noopener noreferrer">Yugilife di Alixsep · sorgenti e licenze ↗</a>
+          <span id="studio-editor-status" role="status">Apertura dell’editor…</span>
+        </div>
+        <iframe id="studio-editor" title="Editor Yu-Gi-Oh! di Duello Teca" data-src="/yugioh/yugilife/build/" allow="clipboard-write"></iframe>
+      </section>
+      <section id="studio-print" hidden>
+        <div class="studio-panel studio-print-controls">
+          <label for="studio-print-files">Aggiungi immagini da file</label>
+          <input type="file" id="studio-print-files" multiple accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml">
+          <p>Formato 59 × 86 mm, fino a nove carte per foglio A4. Nella finestra di stampa usa scala 100% e disattiva intestazioni e piè di pagina.</p>
+          <ul id="studio-print-files-list" class="studio-print-files"></ul>
+          <div class="studio-actions">
+            <button type="button" class="primary" id="studio-print-action" disabled>Stampa o salva PDF</button>
+            <button type="button" class="secondary" id="studio-print-clear" disabled>Svuota fogli</button>
+          </div>
+          <p id="studio-print-status" role="status">Aggiungi un’immagine per preparare il primo foglio.</p>
+        </div>
+        <div id="studio-print-preview" aria-label="Anteprima dei fogli di stampa"></div>
+      </section>
+      <section id="studio-original" hidden>
+        <div class="studio-heading"><div class="studio-actions"><button type="button" class="secondary" id="studio-new">Nuova carta</button><button type="button" class="secondary" id="studio-backup">Esporta progetti</button><button type="button" class="secondary" id="studio-import">Importa progetti</button></div></div>
+        <div id="studio-workspace" class="studio-workspace"></div>
+        <p class="studio-attribution">I progetti dello Studio carte sono salvati in questo browser.</p>
+      </section>
     </section>
     <section id="lab" class="view listing" hidden aria-label="Laboratorio dei mazzi"></section>
     <section id="arena" class="view listing" hidden aria-label="Arena"></section>
