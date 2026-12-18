@@ -21,9 +21,10 @@
   <script defer src="frontiere-online.js?v=1"></script>
   <script defer src="arena.js?v=3"></script>
   <link rel="stylesheet" href="frontiere.css?v=3">
-  <script defer src="app.js?v=34.92"></script>
+  <script defer src="card-studio.js?v=2"></script>
+  <script defer src="app.js?v=34.93"></script>
   <link rel="stylesheet" href="museum.css?v=6">
-  <link rel="stylesheet" href="card-studio.css?v=1">
+  <link rel="stylesheet" href="card-studio.css?v=2">
   <script defer src="community.js?v=11"></script>
   <script defer src="account.js?v=11"></script>
 </head>
@@ -148,12 +149,9 @@
     </section>
     <section id="museum" class="view listing" hidden aria-label="Museo storico"></section>
     <section id="studio" class="view listing card-studio" hidden aria-label="Editor carte personalizzate">
-      <header class="studio-heading"><div><h1>Crea carta</h1><p>Editor Yugilife completo: carte italiane, personalizzazioni ed esportazione ad alta risoluzione.</p></div><a href="https://github.com/alixsep/yugilife" target="_blank" rel="noopener noreferrer">Codice sorgente Yugilife ↗</a></header>
-      <div class="studio-workspace">
-        <div class="studio-loading" id="studio-loading" role="status">L’editor si carica quando apri questa sezione.</div>
-        <iframe id="studio-editor" title="Editor Yugilife" data-src="https://alixsep.github.io/yugilife/build/" referrerpolicy="strict-origin-when-cross-origin" allow="clipboard-write" loading="lazy"></iframe>
-      </div>
-      <p class="studio-attribution">Yugilife di Alixsep (AGPL-3.0). Editor esterno incorporato, non ancora ospitato su Duello Teca. I progetti vengono gestiti da Yugilife nel browser; non vengono sincronizzati con le collezioni Duello Teca. <a href="https://alixsep.github.io/yugilife/build/" target="_blank" rel="noopener noreferrer">Apri l’editor separatamente ↗</a></p>
+      <header class="studio-heading"><div><h1>Studio carte</h1><p>Progetta carte originali in italiano · 59 × 86 mm</p></div><div class="studio-actions"><button class="secondary" id="studio-new">Nuova carta</button><button class="secondary" id="studio-backup">Esporta progetti</button><button class="secondary" id="studio-import">Importa progetti</button></div></header>
+      <div id="studio-workspace" class="studio-workspace"></div>
+      <p class="studio-attribution">Carte personalizzate non ufficiali. Usa illustrazioni e testi tuoi o autorizzati. I progetti sono salvati in questo browser; non sono ancora sincronizzati con il profilo.</p>
     </section>
     <section id="lab" class="view listing" hidden aria-label="Laboratorio dei mazzi"></section>
     <section id="arena" class="view listing" hidden aria-label="Arena"></section>
