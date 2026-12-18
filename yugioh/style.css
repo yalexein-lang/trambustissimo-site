@@ -112,6 +112,13 @@ svg { inline-size: 20px; block-size: 20px; fill: none; stroke: currentColor; str
 #collectors .collector-metrics strong{font-size:16px}
 #collectors details{padding:6px 9px;margin:5px 0}
 #collectors button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#collectors .collector-profile-tabs{display:flex;gap:3px;padding:4px;background:#141418;border:1px solid #ffffff15;border-radius:8px;overflow-x:auto;margin:8px 0}
+#collectors .collector-profile-tabs button{flex:1;white-space:nowrap;padding:7px 10px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--muted);font-size:12px}
+#collectors .collector-profile-tabs button[aria-pressed=true]{background:#c5a16c18;border-color:#c5a16c40;color:var(--gold)}
+#collectors .collector-tab-panel{border:0;padding:0;margin:0}
+#collectors .collector-tab-panel>summary{display:none}
+#collectors .collector-profile-actions{display:flex;align-items:center;gap:8px;margin-top:5px}
+#collectors .collector-profile-actions a,#collectors .collector-profile-actions button{font-size:10px;color:var(--gold);background:transparent;border:1px solid #c5a16c35;border-radius:5px;padding:3px 6px;text-decoration:none}
 #collectors .collector-card-grid .card-print{filter:none}
 #collectors details>summary{font-size:13px;font-weight:600;color:var(--gold);padding:3px}
 @media(max-width:600px){#collectors .collector-card-grid{grid-template-columns:repeat(auto-fill,minmax(95px,1fr));gap:5px}}

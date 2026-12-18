@@ -18,7 +18,8 @@
     try {
       const p=await get('/users/'+encodeURIComponent(name));
       if(current!==generation)return;const hero=el('header');hero.className='collector-profile';const avatar=el('span',p.username.slice(0,1).toUpperCase());avatar.className='collector-avatar';const identity=el('div');identity.append(el('h2',p.username),el('p',p.bio||'Collezionista'));hero.append(avatar,identity);const metrics=el('div');metrics.className='collector-metrics';for(const [n,label] of [[p.cards.length,'Carte'],[p.binders.filter(g=>g.kind==='deck').length,'Mazzi'],[p.binders.filter(g=>g.kind!=='deck').length,'Collezioni'],[p.wishlist.length,'Wishlist']]){const cell=el('div');cell.append(el('strong',n),el('small',label));metrics.append(cell)}hero.append(metrics);results.replaceChildren(hero);
-      const link=el('a','Link al profilo');link.href='?user='+encodeURIComponent(p.username);results.append(link);
+      if(p.avatar&&/^https:\/\//.test(p.avatar)){const img=el('img');img.src=p.avatar;img.alt='';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();avatar.append(img)}
+      const actions=el('div');actions.className='collector-profile-actions';const link=el('a','↗ Profilo');link.href='?user='+encodeURIComponent(p.username);const share=el('button','Copia link');share.onclick=async()=>{try{await navigator.clipboard.writeText(link.href);share.textContent='Copiato ✓'}catch{share.textContent='Usa il link'}};actions.append(link,share);identity.append(actions);
       const owned=new Set(p.cards.map(id=>typeof catalog!=='undefined'&&catalog?.byId?.get(String(id))?.id||String(id)));
       if(typeof catalog!=='undefined'&&catalog?.cards?.length){
         const stats=el('details');stats.append(el('summary','Statistiche e completamento espansioni'));
@@ -28,9 +29,10 @@
         for(const [name,s] of rows){const row=el('div');const bar=el('progress');bar.max=s.total;bar.value=s.owned;bar.style.width='100%';row.append(el('p',name+' · '+s.owned+'/'+s.total),bar);stats.append(row);}
         stats.append(el('small','Completamento per identità della carta, non per stampa specifica.'));results.append(stats);
       }
+      const tabs=el('nav');tabs.className='collector-profile-tabs';tabs.setAttribute('aria-label','Raccolte del profilo');results.append(tabs);const panels=[];
       for(const [label,items] of [['Carte salvate',p.cards],['Collezioni',p.binders.filter(g=>g.kind!=='deck')],['Mazzi',p.binders.filter(g=>g.kind==='deck')],['Wishlist',p.wishlist]]){
         const grouped=label==='Collezioni'||label==='Mazzi';
-        const section=el('details');section.append(el('summary',label+' ('+items.length+')'));
+        const section=el('details');section.className='collector-tab-panel';section.append(el('summary',label+' ('+items.length+')'));const tab=el('button',label+' · '+items.length);tab.type='button';tab.setAttribute('aria-pressed','false');tabs.append(tab);panels.push({section,tab});tab.onclick=()=>{for(const x of panels){const active=x.tab===tab;x.section.hidden=!active;x.tab.setAttribute('aria-pressed',String(active));if(active)x.section.open=true}};
         const list=el('ul');if(!grouped)list.className='collector-card-grid';
         let shown=0;
         const more=el('button','Mostra altre voci');
@@ -54,8 +56,9 @@
           }
           shown=Math.min(shown+50,items.length);more.hidden=shown>=items.length;
         }
-        more.onclick=appendPage;section.append(list,more);section.ontoggle=()=>{if(section.open&&!shown)appendPage()};results.append(section);
+        more.onclick=appendPage;section.append(list,more);if(!items.length){const empty=el('p','Nessuna carta o raccolta pubblicata in questa sezione.');empty.className='collector-empty';section.append(empty)}section.ontoggle=()=>{if(section.open&&!shown)appendPage()};section.hidden=true;results.append(section);
       }
+      panels[0]?.tab.click();
     }catch(e){results.textContent=e.message}
   }
   let generation=0;
