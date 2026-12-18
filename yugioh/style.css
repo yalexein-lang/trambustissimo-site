@@ -123,6 +123,14 @@ svg { inline-size: 20px; block-size: 20px; fill: none; stroke: currentColor; str
 #collectors .collector-directory-heading>div{display:grid;gap:3px}
 #collectors .collector-directory-heading strong{font-size:16px;letter-spacing:-.02em;color:var(--text)}
 #collectors .collector-directory-heading small,#collectors .collector-directory-count{font-size:11px;color:var(--muted)}
+#collectors .collector-directory-tools{display:flex;align-items:center;gap:8px}
+#collectors .collector-directory-tools select{font-size:11px;color:var(--text);background:#1b1b20;border:1px solid #ffffff20;border-radius:6px;padding:5px 8px;max-width:145px}
+#collectors .collector-directory-tools select:disabled{opacity:.45}
+#collectors .collector-card strong{letter-spacing:.01em}
+#collectors .collector-card small{display:block;margin-top:4px;font-variant-numeric:tabular-nums}
+#collectors .collector-profile-tabs button{transition:background .12s,border-color .12s}
+#collectors .collector-profile-tabs button:hover{background:#ffffff08}
+@media(max-width:600px){#collectors .collector-directory-tools{flex-direction:column;align-items:flex-end;gap:3px}#collectors .collector-directory-tools select{max-width:120px}}
 #collectors .collector-search-wrap{display:flex;align-items:center;gap:6px;min-width:120px;max-width:320px;flex:1;background:#101014;border:1px solid #ffffff20;border-radius:6px;padding:0 7px}
 #collectors .collector-search-wrap span{font-size:20px;line-height:1;color:var(--gold)}
 #collectors .collector-search-wrap input:not([type=range]){background:none;border:0;min-width:0;width:100%;padding-left:0;outline:none}
