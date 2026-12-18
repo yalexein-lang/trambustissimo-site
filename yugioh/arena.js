@@ -1,7 +1,7 @@
 /* External-client handoff and a local, manually maintained match journal. */
 const Arena = (()=>{
   const key='arena-journal-v1', outcomes={win:'Vittoria',loss:'Sconfitta',draw:'Pareggio'}, clients={omega:'YGO Omega',edo:'EDOPro',book:'Duelingbook',master:'Master Duel',table:'Tavolo / altro'};
-  let selected='', filter='', client='omega';
+  let selected='', filter='', client='omega', mode='play';
   const el=(tag,cls='',str='')=>{const n=document.createElement(tag);if(cls)n.className=cls;if(str)n.textContent=str;return n};
   const button=(str,fn,cls='secondary')=>{const n=el('button',cls,str);n.type='button';n.onclick=fn;return n};
   const link=(str,url)=>{const a=el('a','arena-link',str);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
@@ -12,7 +12,9 @@ const Arena = (()=>{
   function selectField(label,values,current){const field=el('label','arena-field'),s=el('select');field.append(el('span','',label),s);for(const [id,name] of values){const o=el('option','',name);o.value=id;s.append(o)}s.value=current;return {field,input:s}}
   function render(root,decks,api){
     if(!root)return;root.replaceChildren();if(!decks.some(d=>d.id===selected))selected=decks[0]?.id||'';
-    const hero=el('header','arena-hero'),heading=el('div');heading.append(el('h1','','Arena'),el('p','','Prepara il mazzo, gioca nel tuo client e registra i risultati.'));const nav=el('div','arena-actions');nav.append(button('Mazzi',api.back),button('Laboratorio',api.lab));hero.append(heading,nav);root.append(hero);
+    const hero=el('header','arena-hero'),heading=el('div');heading.append(el('h1','','Arena'));const nav=el('div','arena-actions');nav.append(button('Mazzi',api.back),button('Laboratorio',api.lab));hero.append(heading,nav);root.append(hero);
+    const tabs=el('div','front-tabs');for(const [id,title] of [['play','Gioca · Frontiere'],['clients','Simulatori Yu-Gi-Oh!']]){const b=button(title,()=>{mode=id;render(root,decks,api)});b.setAttribute('aria-pressed',String(mode===id));tabs.append(b)}root.append(tabs);
+    if(mode==='play'){const host=el('div','front-game');root.append(host);Frontiere.render(host);return}
     const panel=el('section','arena-panel'),deckPicker=selectField('Mazzo attivo',decks.length?decks.map(d=>[d.id,d.name]):[['','Nessun mazzo']],selected),deck=decks.find(d=>d.id===selected),notice=el('p','arena-status');notice.setAttribute('role','status');deckPicker.input.onchange=()=>{selected=deckPicker.input.value;render(root,decks,api)};
     const row=el('div','arena-deck');row.append(deckPicker.field);if(deck){const s=api.sections(deck);row.append(el('span','arena-count',`${s.main.length} Main · ${s.extra.length} Extra · ${s.side.length} Side`),button('Apri mazzo',()=>api.open(deck)))}else row.append(button('Crea o importa un mazzo',api.back));panel.append(row);
     const cards=el('div','arena-clients');
