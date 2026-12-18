@@ -1528,7 +1528,7 @@ const Museum = (() => {
     return result;
   }
   let cachedCatalog,cached,mode="shows",chosen="",filter="",limit=60;
-  let gallerySort="featured",galleryLimit=12;
+  let gallerySort="featured",galleryLimit=12,journeyView="chapters";
   let showGroup="Tutte",cardLayout="grid",cardColumns=0, galleryLayout="grid";
   try{galleryLayout=localStorage.getItem("duello-museum-gallery")||"grid"}catch{}
   try{cardLayout=localStorage.getItem("duello-museum-layout")||"grid";cardColumns=Math.max(0,Math.min(8,Number(localStorage.getItem("duello-museum-columns")||localStorage.getItem("duello-search-columns"))||0))}catch{}
@@ -1563,7 +1563,7 @@ const Museum = (() => {
     const d=cached;
     const metrics=el("div","museum-hero-metrics");for(const [n,label] of [[d.shows.length,"Mostre"],[d.journeys.length,"Percorsi"],[d.journeys.reduce((n,j)=>n+j.chapters.length,0),"Capitoli"]]){const m=el("div");m.append(el("strong","",num(n)),el("small","",label));metrics.append(m)}hero.append(metrics);
     const nav=el("nav","museum-tabs");
-    const reset=(next,id="")=>{mode=next;chosen=id;filter="";limit=60;galleryLimit=12;render(root,catalog,actions)};
+    const reset=(next,id="")=>{if(next==="journeys"&&id&&!id.includes("/")&&id!==chosen.split("/")[0])journeyView="chapters";mode=next;chosen=id;filter="";limit=60;galleryLimit=12;render(root,catalog,actions)};
     for(const [id,title] of [["shows","Mostre"],["journeys","Percorsi"],["atlas","Atlante relazioni"],["timeline","Cronologia TCG"],["prints","Stampe e ristampe"],["families","Archetipi"]]){
       const b=button(title,()=>reset(id));b.setAttribute("aria-pressed",String(mode===id));nav.append(b);
     }
@@ -1676,6 +1676,13 @@ const Museum = (() => {
       }
       if(chNo!==undefined&&path.chapters[Number(chNo)]){const ch=path.chapters[Number(chNo)],nav=el("div","museum-actions");nav.append(button("← "+path.name,()=>reset("journeys",path.id)));if(Number(chNo)>0)nav.append(button("Capitolo precedente",()=>reset("journeys",path.id+"/"+(Number(chNo)-1))));if(Number(chNo)<path.chapters.length-1)nav.append(button("Capitolo successivo",()=>reset("journeys",path.id+"/"+(Number(chNo)+1))));if(path.source)nav.append(link(path.sourceLabel||"Riferimento ufficiale",path.source));body.append(nav);if(!ch.cards.length){body.append(el("h2","museum-title",ch.name),el("p","museum-note",ch.description),el("p","museum-empty","Le carte di questo capitolo non sono presenti nel catalogo disponibile. Consulta la fonte del percorso per approfondire."));return}showCards(ch.name,ch.description,ch.cards);return}
       const cards=unique(path.chapters.flatMap(ch=>ch.cards));
+      const viewTools=el("div","museum-actions museum-journey-view");
+      for(const [id,label] of [["chapters","Capitoli"],["all","Tutte le carte"]]){
+        const b=button(label,()=>{journeyView=id;limit=60;paint()});
+        b.setAttribute("aria-pressed",String(journeyView===id));viewTools.append(b)
+      }
+      body.append(viewTools);
+      if(journeyView==="all"){showCards(path.name,path.description,cards);return}
       const cover=el("div","museum-detail-cover");for(const c of cards.filter(c=>c.thumbnail).slice(0,5)){cover.append(italianFace(c,true))}if(cover.children.length)body.append(cover);
       const related=d.shows.find(s=>s.journey===path.id);if(related)body.append(button("Esplora la mostra completa",()=>reset("shows",related.id)));
       body.append(el("h2","museum-title",path.name),el("p","museum-note",path.description));
