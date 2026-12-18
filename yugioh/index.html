@@ -11,9 +11,11 @@
   <link rel="preconnect" href="https://images.ygoprodeck.com">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="style.css?v=34.6">
+  <link rel="stylesheet" href="style.css?v=34.35">
   <script defer src="catalog.js?v=34.6"></script>
-  <script defer src="app.js?v=34.6"></script>
+  <script defer src="app.js?v=34.28"></script>
+  <script defer src="community.js?v=6"></script>
+  <script defer src="account.js?v=5"></script>
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -49,6 +51,7 @@
       <button type="button" data-view="expansions"><svg><use href="#layers"/></svg>Espansioni</button>
       <button type="button" data-view="search"><svg><use href="#search-icon"/></svg>Cerca</button>
       <button type="button" data-view="collections"><svg><use href="#binder"/></svg>Collezioni</button>
+      <button type="button" data-view="collectors"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3 M16 5a3 3 0 0 1 0 6 M17 14a5 5 0 0 1 4 5"/></svg>Collezionisti</button>
     </nav>
     <div class="viewer-actions">
       <button type="button" class="icon-button" id="favorite-card" aria-label="Aggiungi ai preferiti" aria-pressed="false" title="Preferiti" disabled><svg><use href="#heart"/></svg></button>
@@ -74,13 +77,12 @@
         <button class="round stage-arrow right" type="button" data-step="1" aria-label="Carta successiva"><svg><use href="#next"/></svg></button>
       </div>
       <div class="browse-controls">
-        <button type="button" class="icon-button" id="details" aria-label="Testo italiano" title="Testo italiano" disabled><svg><use href="#info"/></svg><span>Testo</span></button>
         <div class="stepper">
           <button type="button" data-step="-1" class="icon-button compact-arrow" aria-label="Carta precedente"><svg><use href="#previous"/></svg></button>
           <div class="step-indicator"><span class="counter" id="counter" aria-live="polite">—</span><span class="print-note" id="print-note" aria-live="polite"></span></div>
           <button type="button" data-step="1" class="icon-button compact-arrow" aria-label="Carta successiva"><svg><use href="#next"/></svg></button>
         </div>
-        <button type="button" class="icon-button" id="save" aria-label="Salva in una raccolta" title="Salva in una raccolta" disabled><svg><use href="#bookmark"/></svg><span>Salva</span></button>
+        <button type="button" class="icon-button save-card-button" id="save" aria-label="Salva in una raccolta" title="Salva in una raccolta" aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/><path class="save-plus" d="M9 10h6m-3-3v6"/><path class="save-check" d="m9 10 2 2 4-4"/></svg><span>Salva</span></button>
         <div class="edition-bar" id="edition-bar" hidden>
           <button type="button" class="edition-button" id="market-card">€ Prezzi</button><button type="button" class="edition-button" id="browse-filter"><svg><use href="#filter-icon"/></svg>Filtri</button>
           <button type="button" class="edition-button" id="editions" aria-label="Edizioni e rarità"><svg><use href="#layers"/></svg><span>Edizioni e rarità</span></button>
@@ -101,31 +103,36 @@
       <div id="expansion-gallery"></div>
     </section>
     <section id="search" class="view listing" aria-labelledby="search-title" hidden>
+      <div class="search-toolbar">
       <header class="section-title"><h1 id="search-title">Cerca carte</h1></header>
       <label class="query"><svg><use href="#search-icon"/></svg><input id="query" type="search" placeholder="Nome, archetipo o codice…" aria-label="Cerca per nome, archetipo o codice" autocomplete="off"></label>
       <div class="filters" role="group" aria-label="Tipo di carta">
-        <button type="button" data-filter="all" aria-pressed="true">Tutte</button>
-        <button type="button" data-filter="monster" aria-pressed="false">Mostri</button>
-        <button type="button" data-filter="spell" aria-pressed="false">Magie</button>
-        <button type="button" data-filter="trap" aria-pressed="false">Trappole</button>
+        <button type="button" data-filter="all" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Tutte</button>
+        <button type="button" data-filter="monster" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 8v8l-9 5-9-5V8z M3 8l9 5 9-5M12 13v8"/></svg>Mostri</button>
+        <button type="button" data-filter="spell" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></svg>Magie</button>
+        <button type="button" data-filter="trap" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 12 12 22 2 12z M12 7v6m0 4h.01"/></svg>Trappole</button>
       </div>
       <label class="rarity-filter">Rarità della stampa<select id="rarity-filter"><option value="">Tutte le rarità</option></select></label>
       <p class="result-count" id="result-count" role="status"></p>
+      </div>
       <div class="result-grid" id="results"></div>
       <button class="secondary load-more" id="more" type="button" hidden>Mostra altre carte</button>
     </section>
 
     <section id="collections" class="view listing" aria-labelledby="collections-title" hidden>
-      <header class="section-title">
-        <h1 id="collections-title">Collezioni e mazzi</h1>
+      <header class="section-title collections-toolbar">
+        <h1 id="collections-title">Collezioni</h1>
         <div class="collection-actions">
           <button type="button" class="secondary" id="favorites-shelf"><svg><use href="#heart"/></svg>Preferiti</button>
-          <button type="button" class="secondary" id="new-collection">Nuova collezione</button>
-          <button type="button" class="primary" id="new-deck"><svg><use href="#plus"/></svg>Nuovo mazzo</button>
+          <button type="button" class="secondary" id="new-collection" title="Nuova collezione"><svg viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v12H3z M12 12v6m-3-3h6"/></svg>Collezione</button>
+          <button type="button" class="primary" id="new-deck" title="Nuovo mazzo"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="12" height="16" rx="2"/><path d="M8 2h12v15 M10 10v6m-3-3h6"/></svg>Mazzo</button>
         </div>
+        <div id="collection-tools" class="collection-actions"></div>
+        <button type="button" class="secondary toolbar-dock" data-dock="collections" aria-label="Sposta toolbar"></button>
       </header>
       <div id="collection-list"></div>
     </section>
+    <section id="collectors" class="view listing" hidden aria-label="Collezionisti"></section>
   </main>
 
   <dialog id="dialog" aria-labelledby="dialog-title">

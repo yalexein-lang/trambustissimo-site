@@ -1276,6 +1276,17 @@ function setDeck(cards, title, index = 0, options = {}) {
 }
 
 const browseResumeKey = 'duello-browse-resume';
+function setupToolbarDocks(){
+  const expansion=select('#expansions .expansion-header');
+  const button=control('','secondary toolbar-dock',()=>{});button.dataset.dock='expansions';expansion.append(button);
+  for(const b of document.querySelectorAll('[data-dock]')){
+    const section=select('#'+b.dataset.dock),key='duello-toolbar-position-'+b.dataset.dock;
+    let bottom=false;try{bottom=localStorage.getItem(key)==='bottom'}catch{}
+    function update(){section.dataset.toolbarPosition=bottom?'bottom':'top';b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="'+(bottom?'M3 8h18 M9 15l3-3 3 3':'M3 16h18 M9 9l3 3 3-3')+'"/></svg>';b.title=bottom?'Sposta toolbar in alto':'Sposta toolbar in basso';b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(bottom));}
+    b.onclick=()=>{bottom=!bottom;try{localStorage.setItem(key,bottom?'bottom':'top')}catch{}update();};update();
+  }
+}
+setupToolbarDocks();
 function browseResumeIndex(cards){try{const id=localStorage.getItem(browseResumeKey);return Math.max(0,cards.findIndex(c=>String(c.id)===id));}catch{return 0;}}
 function currentCard() { return deck[position]; }
 
@@ -1289,22 +1300,27 @@ function updateBookmark() {
 
 const decodedPrints = new Map();
 let preloadGeneration = 0;
+let browseDirection = 1;
+let browseDeferred = 0;
+let stackFitFrame = 0;
+let resumeTimer = 0;
 function preloadNearby() {
   const generation = ++preloadGeneration;
   const run = async () => {
-    for (const offset of [1,-1,2,-2]) {
+    const origin = position;
+    await Promise.all([browseDirection,-browseDirection,2*browseDirection,3*browseDirection].map(async offset => {
       if (generation !== preloadGeneration) return;
-      const source = deck[position + offset]?.print;
-      if (!source || decodedPrints.has(source)) continue;
+      const source = deck[origin + offset]?.print;
+      if (!source || decodedPrints.has(source)) return;
       const image = new Image();
       image.decoding = 'async'; image.fetchPriority = 'low'; image.src = source;
       decodedPrints.set(source,image);
       while (decodedPrints.size > 10) decodedPrints.delete(decodedPrints.keys().next().value);
       try { await image.decode(); } catch { decodedPrints.delete(source); }
-    }
+    }));
   };
-  if ('requestIdleCallback' in window) requestIdleCallback(run,{timeout:1000});
-  else setTimeout(run,150);
+  if ('requestIdleCallback' in window) requestIdleCallback(run,{timeout:120});
+  else setTimeout(run,20);
 }
 function stackImage(card) {
   const node=makeCard(card);
@@ -1318,6 +1334,8 @@ function stackImage(card) {
 }
 
 function renderStack() {
+  const tail=select("#stack-tail");
+  const reusable=new Map([...tail.children].map(layer=>[layer.dataset.previewKey,layer]));
   for (const arrow of document.querySelectorAll("[data-step]")) {
     const target = deck[position + Number(arrow.dataset.step)];
     arrow.disabled = !target;
@@ -1327,29 +1345,31 @@ function renderStack() {
     }
   }
   const layers = [];
-  const maxDepth = matchMedia('(any-pointer: coarse)').matches ? 3 : 5;
+  const maxDepth = 3;
   for (let depth = maxDepth; depth >= 2; depth--) {
     for (const side of [-1, 1]) {
       const card = deck[position + depth * side];
       if (!card) continue;
-      const layer = item("div", "stack-layer");
+      const key=JSON.stringify([side,card.id,card.print,card.name,card.effectText,card.pendulumText]);
+      const layer = reusable.get(key)||item("div", "stack-layer");
+      layer.dataset.previewKey=key;
       layer.dataset.side = side < 0 ? "previous" : "next";
       layer.style.setProperty("--depth", depth - 1);
-      layer.append(stackImage(card));
+      if(!layer.firstChild)layer.append(stackImage(card));
       layers.push(layer);
     }
   }
-  select("#stack-tail").replaceChildren(...layers);
-  requestAnimationFrame(()=>document.querySelectorAll(".stack-preview").forEach(fitFaceGeometry));
+  tail.replaceChildren(...layers);
+  cancelAnimationFrame(stackFitFrame);
+  stackFitFrame=requestAnimationFrame(()=>stage.querySelectorAll(".stack-preview").forEach(fitFaceGeometry));
 }
 
 function renderCard(direction = 0, distance = 0) {
   lastCardTap = undefined;
   const card = currentCard();
-  if(card && deck === catalog?.browse){try{localStorage.setItem(browseResumeKey,String(card.id));}catch{}}
+  if(card && deck === catalog?.browse){clearTimeout(resumeTimer);const id=String(card.id);resumeTimer=setTimeout(()=>{try{localStorage.setItem(browseResumeKey,id);}catch{}},120);}
   stage.setAttribute("aria-busy", String(requestState === "loading"));
   select("#random-card").disabled = deck.length < 2;
-  select("#details").disabled = !card;
   select("#inspect-card").disabled = !card?.print;
   select("#save").disabled = !card;
   select("#shelf-name").textContent = deckTitle;
@@ -1372,15 +1392,17 @@ function renderCard(direction = 0, distance = 0) {
     slot.replaceChildren(placeholder);
   } else {
     const next = makeCard(card);
+    const frontImage=next.querySelector("img");
+    if(frontImage)frontImage.fetchPriority="high";
     slot.replaceChildren(next);
     updatePrintNote();
     loadPendulumText(card, next);
     if (direction && !reducedMotion.matches) {
-      const entry = (distance ? 12 : 32) * direction;
+      const entry = (distance ? 8 : 24) * direction;
       next.animate([
         { transform: "translate(" + entry + "px, 8px) rotate(" + direction * 3 + "deg) scale(.96)" },
         { transform: "translate(0, 0) rotate(0) scale(1)" }
-      ], { duration: 260, easing: "cubic-bezier(.16,.76,.26,1)" });
+      ], { duration: 150, easing: "cubic-bezier(.16,.76,.26,1)" });
     }
   }
   observeFace();
@@ -1388,7 +1410,9 @@ function renderCard(direction = 0, distance = 0) {
   syncEdition();
   updateFavorites();
   preloadNearby();
-  renderMarketStrip();
+  clearTimeout(browseDeferred);
+  if(direction) browseDeferred=setTimeout(renderMarketStrip,100);
+  else renderMarketStrip();
 }
 
 function step(direction, distance = 0) {
@@ -1396,8 +1420,9 @@ function step(direction, distance = 0) {
   if (!deck[next]) return false;
   slot.querySelectorAll('.departing').forEach(node => node.remove());
   const outgoing = !reducedMotion.matches ? slot.querySelector(".card:not(.departing)") : null;
-  const from = outgoing ? getComputedStyle(outgoing).transform : "none";
+  const from = outgoing ? (outgoing.style.transform || "none") : "none";
   position = next;
+  browseDirection = direction;
   renderCard(direction, distance);
   if (outgoing) {
     outgoing.getAnimations().forEach(animation => animation.cancel());
@@ -1410,7 +1435,7 @@ function step(direction, distance = 0) {
     const animation = outgoing.animate([
       { transform: from, opacity: 1 },
       { transform: "translate(" + offset + "px, 15px) rotate(" + (-direction * 17) + "deg) scale(.92)", opacity: 0 }
-    ], { duration: 270, easing: "cubic-bezier(.32,.54,.35,1)" });
+    ], { duration: 160, easing: "cubic-bezier(.32,.54,.35,1)" });
     animation.finished.then(() => outgoing.remove(), () => outgoing.remove());
   }
   return true;
@@ -1464,7 +1489,7 @@ function paintDrag(event) {
   if (event.pointerId !== drag?.id) return;
   const dx = event.clientX - drag.x;
   const dy = event.clientY - drag.y;
-  if (!drag.axis && Math.hypot(dx, dy) >= 10) drag.axis = Math.abs(dx) >= Math.abs(dy) ? "horizontal" : "vertical";
+  if (!drag.axis && Math.hypot(dx, dy) >= 7) drag.axis = Math.abs(dx) >= Math.abs(dy) ? "horizontal" : "vertical";
   if (drag.axis === "vertical") {
     const progress = Math.max(0, Math.min(1, -dy / 78));
     stage.classList.toggle("favorite-swipe", dy < -12);
@@ -1503,8 +1528,8 @@ function stopDrag(event) {
   const horizontal = axis !== "vertical" && Math.abs(delta) > Math.abs(vertical);
   const upward = axis !== "horizontal" && vertical < -55 && -vertical > Math.abs(delta) * 1.15;
   if (event.type === "pointerup" && upward) markFavorite(currentCard());
-  const threshold = Math.min(84, slot.clientWidth * .19);
-  const flick = Math.abs(delta) > 24 && Math.abs(delta) / Math.max(1, performance.now() - start) > .5;
+  const threshold = Math.min(65, slot.clientWidth * .15);
+  const flick = Math.abs(delta) > 20 && Math.abs(delta) / Math.max(1, performance.now() - start) > .45;
   if (event.type === "pointerup" && horizontal && (Math.abs(delta) > threshold || flick) &&
       step(delta < 0 ? 1 : -1, delta)) return;
   if (event.type === "pointerup" && Math.hypot(delta, vertical) < 10) {
@@ -1513,7 +1538,7 @@ function stopDrag(event) {
   } else lastCardTap = undefined;
   if (node.style.transform && !reducedMotion.matches) {
     node.animate([{ transform: node.style.transform }, { transform: "none" }], {
-      duration: 180, easing: "ease-out"
+      duration: 120, easing: "ease-out"
     });
   }
   node.style.transform = "";
@@ -1693,14 +1718,36 @@ function tile(card, open, edition = null, translatedFace = false) {
     rarity.dataset.rarity = edition.group;
     label.append(rarity);
   }
-  if(translatedFace){const face=makeCard(card);face.classList.add('search-card-face');face.inert=true;const print=face.querySelector('img');print.loading='lazy';print.fetchPriority='low';button.append(face,label);}else button.append(image,label);
+  if(translatedFace){const face=makeCard(card);face.classList.add('search-card-face');face.inert=true;const print=face.querySelector('img');print.loading='lazy';print.fetchPriority='low';button.setAttribute('aria-label',card.name);button.append(face);}else button.append(image,label);
   return button;
 }
 
-const searchTileObserver=new IntersectionObserver(entries=>{for(const e of entries){const el=e.target;if(e.isIntersecting){if(!el.firstChild&&el._build){el.append(el._build());const face=el.querySelector('.search-card-face');if(face)searchFaceObserver.observe(face);}}else if(el.firstChild&&!el.contains(document.activeElement)){const face=el.querySelector('.search-card-face');if(face)searchFaceObserver.unobserve(face);el.replaceChildren();}}},{rootMargin:'900px 0px'});
 let searchVirtual=null,searchFrame=0;
 function searchGeometry(){const grid=select('#results'),css=getComputedStyle(grid),cols=css.gridTemplateColumns.split(' ').filter(x=>x.endsWith('px')).length||2,gap=parseFloat(css.rowGap)||0,w=(grid.clientWidth-gap*(cols-1))/cols;return {grid,cols,gap,row:Math.min(cols===1&&grid.dataset.zoomed?520:Infinity,w)/(parseFloat(css.getPropertyValue("--card-ratio"))||.688)+gap};}
-function paintSearchWindow(forcedIndex=null){if(!searchVirtual||view!=='search')return;const {grid,cols,gap,row}=searchGeometry();if(!grid.clientWidth)return;const v=searchVirtual,top=forcedIndex===null?grid.getBoundingClientRect().top:innerHeight/2-row/2-Math.floor(forcedIndex/cols)*row;const first=Math.min(Math.ceil(v.limit/cols),Math.max(0,Math.floor((-top-900)/row))),last=Math.min(Math.ceil(v.limit/cols),Math.ceil((innerHeight-top+900)/row));const start=Math.min(v.limit,first*cols),end=Math.max(start,Math.min(v.limit,last*cols));if(v.start===start&&v.end===end&&v.columns===cols&&v.row===row)return;v.start=start;v.end=end;v.columns=cols;v.row=row;searchTileObserver.disconnect();searchFaceObserver.disconnect();const spacer=h=>{const e=item('div','search-virtual-spacer');e.style.height=Math.max(0,h-gap)+'px';e.style.gridColumn='1 / -1';e.setAttribute('aria-hidden','true');return e};const nodes=[];if(start)nodes.push(spacer(first*row));for(let index=start;index<end;index++){const card=v.matches[index],el=item('div','search-placeholder');el.dataset.searchIndex=index;el.setAttribute('aria-label',card.name);el._build=()=>tile(card,()=>setDeck(v.matches,rarityFilter?Catalog.rarities[rarityFilter]:"Risultati di ricerca",index,{rarity:rarityFilter,filters:{query:query.value,type,rarity:rarityFilter}}),rarityFilter?card.editions.find(e=>e.group===rarityFilter):null,true);nodes.push(el);}const remaining=Math.ceil(v.limit/cols)-Math.ceil(end/cols);if(remaining>0)nodes.push(spacer(remaining*row));grid.replaceChildren(...nodes);for(const el of grid.querySelectorAll('.search-placeholder'))searchTileObserver.observe(el);}
+function paintSearchWindow(forcedIndex=null){
+  if(!searchVirtual||view!=='search')return;
+  const {grid,cols,gap,row}=searchGeometry();if(!grid.clientWidth)return;
+  const v=searchVirtual,total=Math.ceil(v.limit/cols),top=forcedIndex===null?grid.getBoundingClientRect().top:innerHeight/2-row/2-Math.floor(forcedIndex/cols)*row;
+  const first=Math.min(total,Math.max(0,Math.floor((-top-1200)/row))),last=Math.min(total,Math.max(first,Math.ceil((innerHeight-top+1200)/row)));
+  const start=Math.min(v.limit,first*cols),end=Math.min(v.limit,last*cols);
+  if(v.start===start&&v.end===end&&v.columns===cols&&v.row===row)return;
+  v.start=start;v.end=end;v.columns=cols;v.row=row;
+  v.nodes??=new Map();
+  const spacer=(key,h)=>{let e=v[key];if(!e){e=v[key]=item('div','search-virtual-spacer');e.style.gridColumn='1 / -1';e.setAttribute('aria-hidden','true');}e.style.height=Math.max(0,h-gap)+'px';return e;};
+  const desired=[];if(start)desired.push(spacer('before',first*row));
+  for(let index=start;index<end;index++){
+    let el=v.nodes.get(index);
+    if(!el){const card=v.matches[index];el=item('div','search-placeholder');el.dataset.searchIndex=index;el.setAttribute('aria-label',card.name);el.append(tile(card,()=>setDeck(v.matches,rarityFilter?Catalog.rarities[rarityFilter]:"Risultati di ricerca",index,{rarity:rarityFilter,filters:{query:query.value,type,rarity:rarityFilter}}),rarityFilter?card.editions.find(e=>e.group===rarityFilter):null,true));v.nodes.set(index,el);}
+    desired.push(el);
+  }
+  if(total>last)desired.push(spacer('after',(total-last)*row));
+  const keep=new Set(desired);
+  for(const el of [...grid.children])if(!keep.has(el)){const face=el.querySelector('.search-card-face');if(face)searchFaceObserver.unobserve(face);el.remove();}
+  let cursor=grid.firstChild;
+  for(const el of desired){if(el===cursor){cursor=cursor.nextSibling;continue;}grid.insertBefore(el,cursor);const face=el.querySelector('.search-card-face');if(face)searchFaceObserver.observe(face);}
+  const maxCache=Math.max(180,(end-start)*2);
+  for(const [index,el] of v.nodes){if(v.nodes.size<=maxCache)break;if(!el.isConnected)v.nodes.delete(index);}
+}
 function jumpSearchIndex(index){const {grid,cols,row}=searchGeometry();paintSearchWindow(index);const el=grid.querySelector('[data-search-index="'+index+'"]');if(el)el.scrollIntoView({block:'center',behavior:'instant'});else window.scrollTo(0,window.scrollY+grid.getBoundingClientRect().top+Math.floor(index/cols)*row-innerHeight/2+row/2);}
 
 function queueSearchWindow(){if(!searchFrame)searchFrame=requestAnimationFrame(()=>{searchFrame=0;paintSearchWindow()})}window.addEventListener('scroll',queueSearchWindow,{passive:true});window.addEventListener('resize',queueSearchWindow);
@@ -1726,12 +1773,12 @@ function renderSearch() {
   let jump=select('#search-jump');if(!jump){jump=item('input');jump.id='search-jump';jump.type='number';jump.min='1';jump.placeholder='Vai alla carta n°';jump.setAttribute('aria-label','Numero della carta nei risultati');const go=control('Vai','secondary',()=>{const n=Math.max(1,Math.min(Number(jump.max)||1,Math.floor(Number(jump.value)||1)));jump.value=String(n);resultLimit=Math.max(resultLimit,n+pageSize);renderSearch();requestAnimationFrame(()=>jumpSearchIndex(n-1));});const bar=item('div','search-jump-bar');const slider=item('input');slider.type='range';slider.id='search-jump-slider';slider.min='1';slider.value='1';slider.setAttribute('aria-label','Scorrimento rapido del catalogo');slider.addEventListener('input',()=>{jump.value=slider.value});slider.addEventListener('change',()=>go.click());bar.append(jump,go,slider);count.after(bar);}let alphabet=select('#search-alphabet');if(!alphabet){alphabet=item('div','search-alphabet');alphabet.id='search-alphabet';select('#search-jump-slider').parentElement.after(alphabet);}alphabet.replaceChildren();if(order.value==='az'||order.value==='za'){const positions=new Map();matches.forEach((c,i)=>{const first=c.name.trim().replace(/^[^\p{L}\p{N}]+/u,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').charAt(0).toUpperCase();const key=/^[A-Z]$/.test(first)?first:'#';if(!positions.has(key))positions.set(key,i+1)});for(const letter of '#ABCDEFGHIJKLMNOPQRSTUVWXYZ'){const b=control(letter,'secondary',()=>{jump.value=String(positions.get(letter));alphabet.parentElement.querySelector('.search-jump-bar button').click()});b.disabled=!positions.has(letter);alphabet.append(b);}}alphabet.hidden=order.value!=='az'&&order.value!=='za';jump.max=String(matches.length);jump.disabled=!matches.length;const slider=select('#search-jump-slider');slider.max=String(Math.max(1,matches.length));slider.disabled=!matches.length;if(jump.value)slider.value=jump.value;
   count.textContent = matches.length === 0 ? "Nessuna carta trovata."
     : numberFormat.format(matches.length) + (matches.length === 1 ? " carta" : " carte");
-  searchTileObserver.disconnect();searchFaceObserver.disconnect();
+  searchFaceObserver.disconnect();
   searchVirtual={matches,limit:Math.min(matches.length,resultLimit),start:-1,end:-1,columns:0};grid.replaceChildren();paintSearchWindow();
   more.hidden = matches.length <= resultLimit;
 }
 
-const searchMoreObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)&&!select('#more').hidden&&document.body.contains(select('#more'))&&select('#results').getBoundingClientRect().width>0){resultLimit+=pageSize;renderSearch();}},{rootMargin:'350px'});searchMoreObserver.observe(select('#more'));
+const searchMoreObserver=new IntersectionObserver(entries=>{if(view==='search'&&searchVirtual&&entries.some(e=>e.isIntersecting)&&!select('#more').hidden&&select('#results').getBoundingClientRect().width>0){resultLimit+=pageSize;searchVirtual.limit=Math.min(searchVirtual.matches.length,resultLimit);select('#more').hidden=searchVirtual.limit>=searchVirtual.matches.length;paintSearchWindow();}},{rootMargin:'350px'});searchMoreObserver.observe(select('#more'));
 
 function formatDate(value) {
   if (!value) return "";
@@ -1942,28 +1989,76 @@ function quantityControl(group, card, restoreFocus = false) {
 function marketEstimate(card){const key=(card.englishName||card.name).toLowerCase().trim();const q=window.cardmarketSnapshot?.cards[key];return q&&Number.isFinite(q[1])?q[1]:null;}
 function marketEuro(value){return new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(value);}
 function collectionEstimate(cards,total=cards.length){const quotes=cards.map(marketEstimate).filter(v=>v!==null);return {value:quotes.reduce((a,b)=>a+b,0),covered:quotes.length,total};}
+function openCollectionGrid(group,restore=0,focusIndex=null) {
+  const cards=group.cards.map(id=>catalog?.byId.get(String(id))).filter(Boolean);
+  const section=select('#binder-page'),heading=item('header','binder-heading'),grid=item('div','result-grid collection-gallery');
+  const controls=item('div','collection-gallery-controls'),minus=control('−','secondary',()=>resize(columns+1)),plus=control('+','secondary',()=>resize(columns-1));
+  const count=item('span','binder-count',cards.length+' carte');
+  heading.append(control('‹ Collezioni','secondary',()=>showView('collections')),item('h1','',group.name),count);
+  if(group.kind!=='deck')heading.append(control('Raccoglitore','secondary',()=>openBinder(group)));
+  let columns=Math.max(1,Math.min(12,Number(localStorage.getItem('duello-collection-grid-columns'))||Math.max(2,Math.floor(innerWidth/160))));
+  const zoomLabel=item('span','',columns+' colonne'),zoomSlider=item('input');zoomSlider.type='range';zoomSlider.min='1';zoomSlider.max='12';zoomSlider.value=String(13-columns);zoomSlider.setAttribute('aria-label','Dimensione delle carte');zoomSlider.addEventListener('input',()=>resize(13-Number(zoomSlider.value)));minus.setAttribute('aria-label','Riduci dimensione carte');plus.setAttribute('aria-label','Ingrandisci carte');controls.append(minus,zoomSlider,plus,zoomLabel);
+  heading.append(controls);section.replaceChildren(heading,grid);showView('binder-page');
+  const nodes=new Map();let frame=0,gesture=null,suppress=0;
+  const topSpacer=item('div','search-virtual-spacer'),bottomSpacer=item('div','search-virtual-spacer');
+  for(const s of [topSpacer,bottomSpacer])s.style.gridColumn='1/-1';
+  function geometry(){const gap=parseFloat(getComputedStyle(grid).gap)||8;return {gap,row:(grid.clientWidth-gap*(columns-1))/columns/.688+gap};}
+  function paint(){
+    if(!grid.isConnected||section.hidden)return;
+    const {gap,row}=geometry();if(row<=0)return;
+    const total=Math.ceil(cards.length/columns),top=grid.getBoundingClientRect().top,first=Math.min(total,Math.max(0,Math.floor((-top-1000)/row))),last=Math.min(total,Math.max(first,Math.ceil((innerHeight-top+1000)/row)));
+    const desired=[];if(first){topSpacer.style.height=Math.max(0,first*row-gap)+'px';desired.push(topSpacer);}
+    for(let i=first*columns;i<Math.min(cards.length,last*columns);i++){
+      let el=nodes.get(i);if(!el){const card=cards[i];el=item('div','collection-gallery-card');el.dataset.index=i;el.append(tile(card,()=>{if(performance.now()<suppress)return;const y=scrollY;setDeck(cards,group.name,i,{kind:group.kind==='deck'?'deck':'collection'});const back=control('‹ Griglia','secondary',()=>openCollectionGrid(group,y));back.id='binder-return';select('.edition-bar').prepend(back);},null,true));nodes.set(i,el);}desired.push(el);
+    }
+    if(last<total){bottomSpacer.style.height=Math.max(0,(total-last)*row-gap)+'px';desired.push(bottomSpacer);}
+    const keep=new Set(desired);for(const el of [...grid.children])if(!keep.has(el)){const face=el.querySelector('.search-card-face');if(face)searchFaceObserver.unobserve(face);el.remove();}
+    let cursor=grid.firstChild;for(const el of desired){if(el===cursor){cursor=cursor.nextSibling;continue;}grid.insertBefore(el,cursor);const face=el.querySelector('.search-card-face');if(face)searchFaceObserver.observe(face);}
+    for(const [i,el] of nodes){if(nodes.size<=Math.max(180,desired.length*2))break;if(!el.isConnected)nodes.delete(i);}
+  }
+  function queue(){if(!grid.isConnected||section.hidden){window.removeEventListener('scroll',queue);window.removeEventListener('resize',queue);return;}if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()});}
+  function resize(n,anchor){n=Math.max(1,Math.min(12,n));if(n===columns)return;const before=geometry(),top=grid.getBoundingClientRect().top;const index=Number(anchor?.dataset.index??Math.min(Math.max(0,cards.length-1),Math.max(0,Math.floor(-top/before.row))*columns));const oldTop=anchor?.isConnected?anchor.getBoundingClientRect().top:top+Math.floor(index/columns)*before.row;columns=n;grid.style.setProperty('--gallery-columns',columns);zoomLabel.textContent=columns+' colonne';zoomSlider.value=String(13-columns);minus.disabled=columns===12;plus.disabled=columns===1;try{localStorage.setItem('duello-collection-grid-columns',String(columns));}catch{}const {row}=geometry();const target=Math.max(0,scrollY+grid.getBoundingClientRect().top+Math.floor(index/columns)*row-oldTop);paint();window.scrollTo(0,target);paint();}
+  grid.style.setProperty('--gallery-columns',columns);
+  let wheelAt=-Infinity;grid.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();if(performance.now()-wheelAt<100)return;wheelAt=performance.now();resize(columns+(e.deltaY>0?1:-1),document.elementFromPoint(e.clientX,e.clientY)?.closest('.collection-gallery-card'));},{passive:false});
+  const distance=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  grid.addEventListener('touchstart',e=>{if(e.touches.length!==2)return;gesture={d:distance(e.touches),columns,anchor:document.elementFromPoint((e.touches[0].clientX+e.touches[1].clientX)/2,(e.touches[0].clientY+e.touches[1].clientY)/2)?.closest('.collection-gallery-card')};e.preventDefault();},{passive:false});
+  grid.addEventListener('touchmove',e=>{if(!gesture||e.touches.length!==2)return;e.preventDefault();const n=Math.max(1,Math.min(12,Math.round(gesture.columns*gesture.d/Math.max(1,distance(e.touches)))));if(n!==columns)resize(n,gesture.anchor);},{passive:false});
+  for(const event of ['touchend','touchcancel'])grid.addEventListener(event,()=>{if(gesture){gesture=null;suppress=performance.now()+350;}},{passive:true});
+  let trackpad=null;
+  grid.addEventListener('gesturestart',e=>{e.preventDefault();trackpad={columns,anchor:document.elementFromPoint(e.clientX,e.clientY)?.closest('.collection-gallery-card')};},{passive:false});
+  grid.addEventListener('gesturechange',e=>{if(!trackpad)return;e.preventDefault();resize(Math.round(trackpad.columns/Math.max(.1,e.scale)),trackpad.anchor);},{passive:false});
+  grid.addEventListener('gestureend',e=>{e.preventDefault();trackpad=null;},{passive:false});
+  window.addEventListener('scroll',queue,{passive:true});window.addEventListener('resize',queue);paint();if(restore||focusIndex!==null)requestAnimationFrame(()=>{const target=focusIndex===null?restore:Math.max(0,scrollY+grid.getBoundingClientRect().top+Math.floor(focusIndex/columns)*geometry().row-100);window.scrollTo(0,target);paint();});
+}
+
 function renderCollections() {
   const list = select("#collection-list");
   const wishButton=control("Lista desideri e prezzi","secondary",showMarketWishes);
   const physicalButton=control("Confezioni fisiche","secondary",showPhysicalProducts);
+  const toolbar=select('#collection-tools');
+  const summary=item('span','collections-summary',collections.filter(g=>g.kind!=='deck').length+' collezioni · '+collections.filter(g=>g.kind==='deck').length+' mazzi');
+  for(const [button,symbol] of [[physicalButton,'package'],[wishButton,'heart']]){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.6');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',symbol==='package'?'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10':'M12 20S3 14 3 8a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6-9 12-9 12Z');svg.append(path);button.prepend(svg);}
   list.replaceChildren(...collections.map(group => {
     const isDeck = group.kind === "deck";
     const section = item("article", "collection");
     section.id = "group-" + group.id;
     section.tabIndex = -1;
     const header = item("header", "collection-head");
-    const heading = item("div");
+    const heading = item("div","collection-identity");
     const count = group.cards.length;
+    section.dataset.kind=isDeck?'deck':'collection';
     heading.append(item("span", "group-kind", isDeck ? "Mazzo" : "Collezione"),
       item("h2", "", group.name), item("p", "", numberFormat.format(count) + (count === 1 ? " carta" : " carte")));
     const cards = group.cards.map(id => catalog?.byId.get(id)).filter(Boolean);
     const estimate=collectionEstimate(cards,count);if(count){heading.append(item("p","collection-value",estimate.covered?"Stima indicativa: "+marketEuro(estimate.value):"Stima non disponibile"),item("p","result-count",estimate.covered+" / "+count+" copie quotate · trend minimo Cardmarket, edizione non verificata"));}
-    const open = index => setDeck(cards, group.name, index, { kind: isDeck ? "deck" : "collection" });
+    const open = index => {setDeck(cards, group.name, index, { kind: isDeck ? "deck" : "collection" });select('#binder-return')?.remove();const gridButton=control('▦ Griglia','edition-button',()=>openCollectionGrid(group,0,position));gridButton.id='binder-return';gridButton.title='Visualizza tutte le carte del mazzo o della collezione';select('.edition-bar').prepend(gridButton);};
     const actions = item("div", "collection-actions");
     if (cards.length) actions.append(control(isDeck ? "Sfoglia mazzo" : "Sfoglia", "secondary", () => open(0)));
+    if(cards.length)actions.append(control("Vista griglia","secondary collection-grid-action",()=>openCollectionGrid(group)));
     if(!isDeck)actions.append(control("Raccoglitore","secondary",()=>openBinder(group)));
     actions.append(control("Rinomina", "secondary", () =>
       openDialog(isDeck ? "Rinomina mazzo" : "Rinomina collezione", collectionForm({ group }))));
+    for(const button of actions.querySelectorAll('button')){const name=button.textContent.trim();const paths=name.startsWith('Sfoglia')?'M4 5h12v15H4z M8 2h12v15':name==='Vista griglia'?'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z':name==='Raccoglitore'?'M12 5v15 M12 5C8 2 4 3 2 4v15c4-2 7-1 10 1 3-2 6-3 10-1V4c-2-1-6-2-10 1z':'M4 16l-1 5 5-1L20 8l-4-4z M14 6l4 4';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.5');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',paths);svg.append(path);button.prepend(svg);}
     header.append(heading, actions);
     section.append(header);
     if (!cards.length) {
@@ -1977,7 +2072,7 @@ function renderCollections() {
         if (isDeck && seen.has(card.id)) continue;
         seen.add(card.id);
         const entry = item("div", "collection-entry");
-        entry.append(tile(card, () => open(index)));
+        entry.append(tile(card, () => open(index), null, true));
         const quote=marketEstimate(card);if(quote!==null)entry.append(item("p","collection-card-value","Da "+marketEuro(quote)+" · trend"));
         if (isDeck) entry.append(quantityControl(group, card, true));
         else {
@@ -1991,7 +2086,17 @@ function renderCollections() {
     }
     return section;
   }));
-  list.prepend(physicalButton,wishButton);
+  for(const face of list.querySelectorAll('.search-card-face'))searchFaceObserver.observe(face);
+  const zoom=item('div','collections-zoom'),slider=item('input'),label=item('span','collections-zoom-label');
+  let width=145;try{width=Math.max(55,Math.min(900,Number(localStorage.getItem('duello-collections-preview-width'))||145));}catch{}
+  slider.type='range';slider.min='55';slider.max='900';slider.step='5';slider.setAttribute('aria-label','Dimensione anteprime collezioni');
+  const smaller=control('−','secondary',()=>setZoom(width-15)),larger=control('+','secondary',()=>setZoom(width+15));
+  smaller.setAttribute('aria-label','Riduci anteprime');larger.setAttribute('aria-label','Ingrandisci anteprime');
+  function setZoom(value){width=Math.max(55,Math.min(900,value));list.style.setProperty('--collection-preview-width',width+'px');slider.value=String(width);label.textContent=Math.round(width/145*100)+'%';smaller.disabled=width===55;larger.disabled=width===900;try{localStorage.setItem('duello-collections-preview-width',String(width));}catch{}}
+  slider.oninput=()=>setZoom(Number(slider.value));label.title='Dimensione delle anteprime';zoom.append(smaller,slider,larger,label);setZoom(width);
+  list.onwheel=e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();setZoom(width+(e.deltaY>0?-5:5));};
+  let pinch=null;list.ontouchstart=e=>{if(e.touches.length===2)pinch={width,d:Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)};};list.ontouchmove=e=>{if(!pinch||e.touches.length!==2)return;if(e.cancelable)e.preventDefault();const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);setZoom(Math.round(pinch.width*d/Math.max(1,pinch.d)/5)*5);};list.ontouchend=list.ontouchcancel=()=>{pinch=null;};
+  toolbar.replaceChildren(summary,physicalButton,wishButton,zoom);
 }
 
 function filterChipIcon(key,value){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('class','chip-symbol');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.6');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');const paths={LIGHT:'M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2 M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10',DARK:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z',WATER:'M12 3C9 8 5 11 5 15a7 7 0 0 0 14 0c0-4-4-7-7-12Z',FIRE:'M12 2c2 6 8 8 8 14a8 8 0 0 1-16 0c0-4 3-7 5-9 0 4 2 5 3 5 2-3 1-6 0-10Z',EARTH:'M2 20 9 6l4 7 3-5 6 12Z',WIND:'M3 8h13a3 3 0 1 0-3-3M2 12h18a2 2 0 1 1-2 2M4 16h9a3 3 0 1 1-3 3',DIVINE:'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z',monster:'M12 3 21 8v8l-9 5-9-5V8Z M3 8l9 5 9-5M12 13v8',spell:'M12 2l2 7 7 3-7 2-2 8-2-8-7-2 7-3Z',trap:'M4 4h16v16H4Z M8 8l8 8m0-8-8 8',skill:'M13 2 4 14h7l-1 8 10-13h-7Z'};const path=document.createElementNS(ns,'path');path.setAttribute('d',paths[value]||(value?'M12 2 15 9l7 3-7 3-3 7-3-7-7-3 7-3Z':'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z'));svg.append(path);return svg;}
@@ -2219,7 +2324,6 @@ select("#favorite-card").addEventListener("click", () => {
 select("#favorites-shelf").addEventListener("click", openFavorites);
 select("#editions").addEventListener("click", () => {if(desktopTools()&&document.getElementById("browse-tool-editions")){closeBrowseTool("editions");return;}if(currentCard())openEditions(currentCard());});
 select("#shuffle-deck").addEventListener("click", shuffleDeck);
-select("#details").addEventListener("click", () => { if (currentCard()) showDetails(currentCard()); });
 select("#save").addEventListener("click", () => { if (currentCard()) openMembership(currentCard()); });
 select("#new-collection").addEventListener("click", () => openDialog("Nuova collezione", collectionForm()));
 select("#new-deck").addEventListener("click", () => openDialog("Nuovo mazzo", collectionForm({ kind: "deck" })));
@@ -2316,7 +2420,7 @@ function mergeSyncValue(key,local,remote,base){
  try{const a=JSON.parse(local),b=JSON.parse(remote),c=JSON.parse(base);if(key.startsWith('duello-binder-')&&[a,b,c].every(x=>Array.isArray(x)&&x.every(v=>v===null||typeof v==='string'))){const slots=[];for(let i=0;i<Math.max(a.length,b.length,c.length);i++)slots.push(merge(a[i]??null,b[i]??null,c[i]??null));for(const id of new Set(slots.filter(Boolean))){const count=x=>x.filter(v=>v===id).length;if(count(slots)>Math.max(count(a),count(b),count(c)))throw Error('Inserimenti concorrenti della stessa carta');}return JSON.stringify(slots)}if(key.startsWith('duello-binder-prints-')&&[a,b,c].every(x=>x&&typeof x==='object'&&!Array.isArray(x))){const out={};for(const i of new Set([...Object.keys(a),...Object.keys(b),...Object.keys(c)])){const v=merge(a[i],b[i],c[i]);if(v!==undefined)out[i]=v;}return JSON.stringify(out)}if(key===favoriteKey&&[a,b,c].every(x=>Array.isArray(x)&&x.every(v=>typeof v==='string')))return JSON.stringify(sets(a,b,c));if(key===collectionKey&&[a,b,c].every(Array.isArray)){const maps=[a,b,c].map(x=>new Map(x.map(g=>[g.id,g])));const result=[];for(const id of new Set([...maps[2].keys(),...maps[0].keys(),...maps[1].keys()])){const [x,y,z]=maps.map(m=>m.get(id));let g;try{g=merge(x,y,z)}catch{if(!x||!y||!z||x.kind==='deck'||y.kind==='deck')throw Error('Conflitto');g={};for(const k of new Set([...Object.keys(x),...Object.keys(y),...Object.keys(z)]))g[k]=k==='cards'?sets(x[k],y[k],z[k]):merge(x[k],y[k],z[k]);}if(g)result.push(g)}return JSON.stringify(result)}}catch{}return undefined;
 }
 function syncProfileData(){return Object.fromEntries(Object.entries(profileBackup()).filter(([k])=>!k.startsWith('duello-offline')))}
-function profileBackup(){return Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('duello')&&!k.startsWith('duello-sync')).map(k=>[k,localStorage.getItem(k)]));}
+function profileBackup(){return Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('duello')&&!k.startsWith('duello-sync')&&!k.startsWith('duello-auth')).map(k=>[k,localStorage.getItem(k)]));}
 let installPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
 function showProfile(preselectedExpansion=null){const panel=item('div','market-panel');const name=item('input');name.placeholder='Nome del profilo';name.value=localStorage.getItem('duello-profile-name')||'';name.addEventListener('change',()=>localStorage.setItem('duello-profile-name',name.value));const status=item('p','','Profilo locale · '+(localStorage.getItem('duello-offline-date')||'Nessun archivio scaricato'));panel.append(name,status);const sync=item('div','market-panel');const key=item('input');key.type='password';key.placeholder='Chiave privata del profilo';key.value=localStorage.getItem('duello-sync-token')||'';const api=async(method,path='/api/profile',data)=>{const r=await fetch(path,{method,headers:{Authorization:'Bearer '+key.value,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined,cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error||'Errore');return j};const action=(label,fn)=>control(label,'secondary',async()=>{try{await fn()}catch(e){status.textContent=e.message}});sync.append(item('strong','','Profilo remoto · sincronizzazione manuale'),key,action('Crea profilo remoto',async()=>{const r=await api('POST','/api/profile/new');key.value=r.token;localStorage.setItem('duello-sync-token',r.token);localStorage.setItem('duello-sync-revision','0');status.textContent='Profilo creato. Conserva la chiave privata.'}),action('Copia chiave privata',async()=>{if(!key.value)throw Error('Nessuna chiave');await navigator.clipboard.writeText(key.value);status.textContent='Chiave copiata'}),action('Salva sul server',async()=>{const data=syncProfileData();const r=await api('PUT','/api/profile',{revision:Number(localStorage.getItem('duello-sync-revision')||0),data});localStorage.setItem('duello-sync-token',key.value);localStorage.setItem('duello-sync-revision',r.revision);localStorage.setItem('duello-sync-last',new Date().toISOString());localStorage.setItem('duello-sync-baseline',JSON.stringify(data));localStorage.setItem('duello-sync-state','Sincronizzato');status.textContent='Profilo salvato'}),action('Ripristina dal server',async()=>{if(!confirm('Sostituire i dati locali con il profilo remoto?'))return;const r=await api('GET');for(const k of Object.keys(syncProfileData()))if(!(k in r.data))localStorage.removeItem(k);for(const [k,v] of Object.entries(r.data))if(k.startsWith('duello')&&!k.startsWith('duello-sync')&&!k.startsWith('duello-offline'))localStorage.setItem(k,v);localStorage.setItem('duello-sync-token',key.value);localStorage.setItem('duello-sync-revision',r.revision);localStorage.setItem('duello-sync-baseline',syncFingerprint());localStorage.setItem('duello-sync-state','Sincronizzato');location.reload()}));const auto=item('input');auto.type='checkbox';auto.checked=localStorage.getItem('duello-sync-auto')==='yes';const autoLabel=item('label');autoLabel.append(auto,document.createTextNode(' Sincronizza automaticamente le modifiche locali'));auto.addEventListener('change',()=>{localStorage.setItem('duello-sync-auto',auto.checked?'yes':'no');if(auto.checked)autoSyncProfile()});sync.append(autoLabel,item('p','market-source',localStorage.getItem('duello-sync-state')||'Sincronizzazione manuale'),action('Controlla aggiornamenti remoti',async()=>{const r=await api('GET');const rev=Number(localStorage.getItem('duello-sync-revision')||0);status.textContent=r.revision===rev?'Profilo remoto aggiornato':`Versione locale ${rev} · remota ${r.revision}. Esporta un backup prima di ripristinare.`;}),action('Unisci modifiche non in conflitto',async()=>{const r=await api('GET');const local=syncProfileData();const raw=localStorage.getItem('duello-sync-baseline');if(!raw)throw Error('Nessuna base comune: esporta un backup e ripristina il profilo remoto');const base=JSON.parse(raw);const merged={};const conflicts=[];for(const k of new Set([...Object.keys(base),...Object.keys(local),...Object.keys(r.data)])){const a=local[k],b=r.data[k],c=base[k];if(a!==b&&a!==c&&b!==c){const combined=mergeSyncValue(k,a,b,c);if(combined===undefined)conflicts.push(k);else merged[k]=combined;continue}const v=a===c?b:a;if(v!==undefined)merged[k]=v;}if(conflicts.length){const previous=sync.querySelector('.sync-conflicts');previous?.remove();const review=item('div','sync-conflicts');review.append(item('strong','','Risolvi i conflitti'));const choices=new Map();const describe=(v)=>{if(v===undefined)return 'Eliminato';try{const x=JSON.parse(v);if(Array.isArray(x))return x.length+' elementi';if(typeof x==='object'&&x)return Object.keys(x).length+' voci';return String(x).slice(0,120)}catch{return String(v).slice(0,120)}};for(const k of conflicts){const section=item('section','sync-conflict');section.append(item('strong','',k.replace(/^duello[-.]?/,'')));for(const [label,value] of [['Locale',local[k]],['Remoto',r.data[k]]]){const choice=control(label+' · '+describe(value),'secondary',()=>{choices.set(k,value);for(const b of section.querySelectorAll('button'))b.setAttribute('aria-pressed','false');choice.setAttribute('aria-pressed','true')});choice.setAttribute('aria-pressed','false');section.append(choice)}review.append(section)}review.append(action('Applica risoluzione',async()=>{if(choices.size!==conflicts.length)throw Error('Scegli una versione per ogni conflitto');if(syncFingerprint()!==JSON.stringify(local))throw Error('Dati locali cambiati: ripeti il confronto');if(!confirm('Applicare le versioni selezionate?'))return;for(const [k,v] of choices)if(v!==undefined)merged[k]=v;const saved=await api('PUT','/api/profile',{revision:r.revision,data:merged});for(const k of Object.keys(local))if(!(k in merged))localStorage.removeItem(k);for(const [k,v] of Object.entries(merged))localStorage.setItem(k,v);localStorage.setItem('duello-sync-revision',saved.revision);localStorage.setItem('duello-sync-baseline',syncFingerprint());location.reload()}));sync.append(review);status.textContent='Scegli la versione da conservare per ciascun conflitto';return}if(!confirm('Unire le modifiche locali e remote?'))return;const saved=await api('PUT','/api/profile',{revision:r.revision,data:merged});for(const k of Object.keys(local))if(!(k in merged))localStorage.removeItem(k);for(const [k,v] of Object.entries(merged))localStorage.setItem(k,v);localStorage.setItem('duello-sync-revision',saved.revision);localStorage.setItem('duello-sync-baseline',syncFingerprint());localStorage.setItem('duello-sync-state','Sincronizzato');location.reload()}));sync.append(action('Cronologia profilo',async()=>{const r=await api('GET','/api/profile/history');const list=item('div','sync-conflicts');list.append(item('strong','','Ultime 10 versioni'));for(const v of [...r.versions].reverse())list.append(control('Versione '+v.revision+' · '+(v.date?new Date(v.date).toLocaleString('it-IT'):'iniziale'),'secondary',async()=>{try{const current=await api('GET');const old=await api('GET','/api/profile/version?revision='+v.revision);if(!confirm('Ripristinare questa versione? La versione corrente resterà nella cronologia.'))return;const saved=await api('PUT','/api/profile',{revision:current.revision,data:old.data});for(const k of Object.keys(syncProfileData()))if(!(k in old.data))localStorage.removeItem(k);for(const [k,val] of Object.entries(old.data))localStorage.setItem(k,val);localStorage.setItem('duello-sync-revision',saved.revision);localStorage.setItem('duello-sync-baseline',syncFingerprint());location.reload()}catch(e){status.textContent=e.message}}));if(!r.versions.length)list.append(item('p','','Nessuna versione precedente'));sync.querySelector('.sync-history')?.remove();list.classList.add('sync-history');sync.append(list)}));panel.append(item('p','market-source','Profilo salvato su questo dispositivo. Usa Esporta/Importa per trasferirlo su un altro.'));panel.append(control('Installa Duello Teca','secondary',async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null}else status.textContent='Apri il menu del browser e scegli Installa app o Aggiungi alla schermata Home, se disponibile.'}));panel.append(control('Esporta profilo','secondary',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,data:profileBackup()},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='duello-profilo.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}));const input=item('input');input.type='file';input.accept='.json';input.addEventListener('change',async()=>{try{const b=JSON.parse(await input.files[0].text());if(b.version!==1||!b.data)throw Error('Formato non valido');for(const [k,v] of Object.entries(b.data))if(k.startsWith('duello')&&typeof v==='string'&&!k.startsWith('duello-offline'))localStorage.setItem(k,v);location.reload()}catch(e){status.textContent=e.message}});panel.append(item('label','','Importa backup'),input);const scope=item('select');scope.append(new Option('Intero catalogo','all'),new Option('Collezioni personali','collections'),new Option('Una o più espansioni','expansion'));for(const g of collections)scope.append(new Option(g.name,'group:'+g.id));const expansionChoice=item('select');expansionChoice.multiple=true;expansionChoice.size=6;expansionChoice.setAttribute('aria-label','Espansioni da scaricare');for(const e of catalog?.expansions||[])expansionChoice.append(new Option(e.name,e.name));expansionChoice.hidden=true;const expansionFilter=item('input');expansionFilter.placeholder='Cerca espansioni';expansionFilter.hidden=true;expansionFilter.addEventListener('input',()=>{const q=expansionFilter.value.toLowerCase();for(const o of expansionChoice.options)o.hidden=!o.selected&&!o.text.toLowerCase().includes(q)});const quality=item('select');quality.append(new Option('Immagini complete + miniature','both'),new Option('Solo immagini complete','full'));const estimate=item('p','market-source');function selectedCards(){if(!catalog)return [];if(scope.value==='all')return catalog.cards;if(scope.value==='expansion'){const names=new Set(Array.from(expansionChoice.selectedOptions,o=>o.value));return catalog.cards.filter(c=>c.editions.some(e=>names.has(e.set)))}const groups=scope.value==='collections'?collections:collections.filter(g=>'group:'+g.id===scope.value);return [...new Set(groups.flatMap(g=>g.cards))].map(id=>catalog.byId.get(String(id))).filter(Boolean)}function selectedUrls(){const cards=selectedCards();const names=new Set(Array.from(expansionChoice.selectedOptions,o=>o.value));const sets=scope.value==='all'?catalog.expansions:scope.value==='expansion'?catalog.expansions.filter(e=>names.has(e.name)):[];return [...new Set([...cards.flatMap(c=>(c.printImages?.length?c.printImages:[c]).flatMap(i=>quality.value==='both'?[i.print,i.thumbnail]:[i.print])),...sets.flatMap(e=>[e.image,window.expansionItalian?.[e.name]?.image,window.expansionProductEvidence?.[e.name]?.image])].filter(Boolean))]}function updateEstimate(){expansionChoice.hidden=expansionFilter.hidden=scope.value!=='expansion';estimate.textContent=selectedCards().length+' carte · '+selectedUrls().length+' risorse immagine previste (dimensioni effettive variabili)'}scope.addEventListener('change',updateEstimate);quality.addEventListener('change',updateEstimate);expansionChoice.addEventListener('change',updateEstimate);panel.append(item('label','','Contenuto offline'),scope,expansionFilter,expansionChoice,item('label','','Qualità archivio'),quality,estimate);panel.append(control('Stima spazio download','secondary',async()=>{try{const urls=selectedUrls();const cache=await caches.open(offlineCacheName);const existing=new Set((await cache.keys()).map(k=>k.url));const pending=urls.filter(u=>!existing.has(u));if(!pending.length){estimate.textContent='Nessuna risorsa mancante';return}const sample=Array.from({length:Math.min(8,pending.length)},(_,i)=>pending[Math.floor(i*pending.length/Math.min(8,pending.length))]);let bytes=0,n=0;for(const u of sample){try{const r=await fetch(u,{method:'HEAD',mode:'cors',signal:AbortSignal.timeout(6000)});if(r.ok){const size=Number(r.headers.get('content-length'));if(size>0){bytes+=size;n++}} }catch{}}if(!n)throw Error('Dimensioni non misurabili: server immagini non accessibile');const mb=bytes/n*pending.length/1048576;const storage=await navigator.storage?.estimate?.();estimate.textContent=`${pending.length} risorse mancanti · circa ${Math.ceil(mb)} MB di dati (campione ${n}/${sample.length}). ${storage?.quota?Math.floor((storage.quota-storage.usage)/1048576)+' MB di quota browser residua.':''} La cache può occupare più spazio.`}catch(e){estimate.textContent=e.message}}));if(typeof preselectedExpansion==='string'){scope.value='expansion';for(const o of expansionChoice.options)o.selected=o.value===preselectedExpansion;}updateEstimate();let paused=false;let damagedUrls=[];const progress=item('progress');progress.max=1;progress.value=0;progress.style.width='100%';const pause=control('Interrompi','secondary',()=>{paused=true;pause.disabled=true});pause.hidden=true;panel.append(progress,pause);const download=control('Scarica / riprendi archivio offline','secondary',async()=>{download.disabled=true;paused=false;pause.hidden=false;pause.disabled=false;try{if(!catalog)throw Error('Catalogo non pronto');if(!navigator.serviceWorker||!window.caches)throw Error('Archivio offline non supportato');await navigator.serviceWorker.ready;await navigator.storage?.persist?.();const cache=await caches.open(offlineCacheName);const priceKey=location.origin+'/yugioh/__duello_prices__';if(!await cache.match(priceKey)&&window.cardmarketSnapshot?.cards)await cache.put(priceKey,new Response(JSON.stringify(window.cardmarketSnapshot),{headers:{'Content-Type':'application/json'}}));const core=[location.origin+'/yugioh/',...Array.from(document.querySelectorAll('script[src],link[rel=stylesheet]'),e=>e.src||e.href),'https://db.ygoprodeck.com/api/v7/cardinfo.php?language=it','https://db.ygoprodeck.com/api/v7/cardsets.php'];for(const u of core){const r=await fetch(u,{cache:'reload'});if(!r.ok)throw Error('Download dati non riuscito');await cache.put(u,r)}const quota=await navigator.storage?.estimate?.();if(quota?.quota&&quota.usage/quota.quota>0.9&&!confirm('Oltre il 90% della quota browser è occupato. Continuare comunque?'))return;const urls=selectedUrls();const fullArchive=scope.value==='all'&&quality.value==='both';let done=0,failed=0;const existing=new Set((await cache.keys()).map(k=>k.url));const pending=urls.filter(u=>!existing.has(u));done=urls.length-pending.length;progress.max=urls.length;progress.value=done;status.textContent=`Già archiviate: ${done}/${urls.length}`;const started=performance.now();let transferred=0;async function fetchImage(u){for(let attempt=0;attempt<3;attempt++){if(paused)throw Error('Pausa');try{let r;try{r=await fetch(u,{mode:'cors',signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('HTTP '+r.status)}catch(e){if(e.message.startsWith('HTTP'))throw e;r=await fetch(u,{mode:'no-cors',signal:AbortSignal.timeout(20000)});}if(!r.ok&&r.type!=='opaque')throw Error('HTTP');await cache.put(u,r);return}catch(e){if(attempt===2||/HTTP (404|410)/.test(e.message))throw e;await new Promise(r=>setTimeout(r,700*2**attempt))}}}for(let i=0;i<pending.length;i+=3){if(paused){status.textContent='Download interrotto. Riprendi per continuare.';return;}await Promise.all(pending.slice(i,i+3).map(async u=>{try{if(!await cache.match(u)){await fetchImage(u);transferred++}done++}catch{failed++}}));progress.value=done;const elapsed=Math.max(.1,(performance.now()-started)/1000);const rate=transferred/elapsed;const remaining=rate>0?Math.ceil(Math.max(0,pending.length-i-3)/rate):0;status.textContent=`Immagini: ${done}/${urls.length} · errori ${failed} · ${rate.toFixed(1)} img/s · ${rate>0?'circa '+Math.ceil(remaining/60)+' min rimanenti':'stima in corso'}`;await new Promise(r=>setTimeout(r,150))}if(!failed&&fullArchive)localStorage.setItem('duello-offline-date',new Date().toISOString());status.textContent=`Archivio: ${done}/${urls.length} immagini · ${failed} errori`; }catch(e){status.textContent=e.message}finally{download.disabled=false;pause.hidden=true}});panel.append(download,control('Gestisci spazio immagini','secondary',async()=>{try{const cache=await caches.open(offlineCacheName);const keys=await cache.keys();const thumbs=keys.filter(k=>new URL(k.url).hostname==='images.ygoprodeck.com'&&new URL(k.url).pathname.startsWith('/images/cards_small/'));const info=await navigator.storage?.estimate?.();status.textContent=`${thumbs.length} miniature eliminabili · ${Math.round((info?.usage||0)/1048576)} MB utilizzati`;if(!thumbs.length||!confirm('Eliminare '+thumbs.length+' miniature? Le immagini complete, i prezzi e le collezioni saranno conservati.'))return;let removed=0;for(let i=0;i<thumbs.length;i+=32){const results=await Promise.all(thumbs.slice(i,i+32).map(k=>cache.delete(k)));removed+=results.filter(Boolean).length;}localStorage.removeItem('duello-offline-date');status.textContent=`${removed} miniature eliminate. Immagini complete e dati personali conservati.`}catch(e){status.textContent=e.message}}),control('Protezione archivio locale','secondary',async()=>{try{if(!navigator.storage?.persisted)throw Error('Protezione non supportata dal browser');const before=await navigator.storage.persisted();const granted=before||await navigator.storage.persist();const info=await navigator.storage.estimate();status.textContent=(granted?'Archiviazione persistente concessa':'Archiviazione persistente non concessa dal browser')+` · ${Math.round((info.usage||0)/1048576)} MB utilizzati su ${Math.round((info.quota||0)/1048576)} MB di quota. La cancellazione manuale dei dati resta possibile.`}catch(e){status.textContent=e.message}}),control('Verifica integrità immagini','secondary',async()=>{try{const cache=await caches.open(offlineCacheName);const urls=selectedUrls();let valid=0,missing=0,invalid=0;damagedUrls=[];progress.max=Math.max(1,urls.length);progress.value=0;paused=false;pause.hidden=false;pause.disabled=false;for(let i=0;i<urls.length&&!paused;i+=4){await Promise.all(urls.slice(i,i+4).map(async u=>{if(!await cache.match(u)){missing++;return}try{const img=new Image();img.src=u;await Promise.race([img.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('Timeout')),8000))]);if(img.naturalWidth>0)valid++;else{invalid++;damagedUrls.push(u)}}catch{invalid++;damagedUrls.push(u)}}));progress.value=valid+missing+invalid;status.textContent=`Verifica: ${valid} leggibili · ${missing} mancanti · ${invalid} non decodificabili`;}status.textContent+=(paused?' · interrotta':' · completata');}catch(e){status.textContent=e.message}finally{pause.hidden=true}}),control('Ripara immagini danneggiate','secondary',async()=>{try{if(!navigator.onLine)throw Error('Connessione necessaria');if(!damagedUrls.length)throw Error('Esegui prima la verifica: nessuna immagine danneggiata rilevata');const cache=await caches.open(offlineCacheName);let fixed=0;for(const u of damagedUrls){try{const r=await fetch(u,{mode:'no-cors',cache:'reload'});if(!r.ok&&r.type!=='opaque')continue;await cache.put(u,r);const img=new Image();img.src=u;try{await img.decode();if(!img.naturalWidth)throw Error('Immagine non valida');fixed++}catch{await cache.delete(u)}}catch{}}status.textContent=`Riparate ${fixed}/${damagedUrls.length} immagini. Ripeti la verifica.`;}catch(e){status.textContent=e.message}}),control('Libera cache temporanea','secondary',async()=>{try{if(!confirm('Eliminare soltanto la cache temporanea? L’archivio scaricato e il profilo saranno conservati.'))return;await caches.delete('duello-yugioh-runtime-v1');status.textContent='Cache temporanea eliminata; archivio e profilo conservati.'}catch(e){status.textContent=e.message}}),control('Controlla spazio archivio','secondary',async()=>{try{const cache=await caches.open(offlineCacheName);const keys=await cache.keys();let images=0,opaque=0,bytes=0;for(let i=0;i<keys.length;i+=32)await Promise.all(keys.slice(i,i+32).map(async k=>{const r=await cache.match(k);if(!r)return;if(r.type==='opaque'){opaque++;return}if((r.headers.get('content-type')||'').startsWith('image/'))images++;const n=Number(r.headers.get('content-length'));if(n>0)bytes+=n;else bytes+=(await r.blob()).size}));const e=await navigator.storage?.estimate?.();status.textContent=`Archivio: ${keys.length} risorse · ${images} immagini verificabili · ${opaque} risposte opache · ${Math.round(bytes/1048576)} MB misurabili. Spazio browser: ${Math.round((e?.usage||0)/1048576)} MB.`}catch(e){status.textContent=e.message}}),control('Aggiorna catalogo' ,'secondary',async()=>{try{if(!navigator.onLine)throw Error('Connessione necessaria');const cache=await caches.open(offlineCacheName);const urls=['https://db.ygoprodeck.com/api/v7/cardinfo.php?language=it','https://db.ygoprodeck.com/api/v7/cardsets.php'];const responses=await Promise.all(urls.map(u=>fetch(u,{cache:'reload'})));if(responses.some(r=>!r.ok))throw Error('Aggiornamento non riuscito');const data=await responses[0].clone().json();if(!Array.isArray(data.data)||!data.data.length)throw Error('Catalogo vuoto');await Promise.all(urls.map((u,i)=>cache.put(u,responses[i])));localStorage.removeItem('duello-offline-date');status.textContent=`Catalogo aggiornato: ${data.data.length} carte. Ricarica e riprendi archivio per le nuove immagini.`;}catch(e){status.textContent=e.message}}),control('Aggiorna solo prezzi','secondary',async()=>{try{if(!navigator.onLine)throw Error('Connessione necessaria');const url=new URL('catalog.js',location.href);url.searchParams.set('prices',Date.now());const response=await fetch(url,{cache:'reload'});if(!response.ok)throw Error('HTTP '+response.status);const source=await response.text();const match=source.match(/window\.cardmarketSnapshot\s*=\s*(\{[^\n]+\});/);if(!match)throw Error('Snapshot non trovato');const snapshot=JSON.parse(match[1]);if(!snapshot.cards||!Object.keys(snapshot.cards).length)throw Error('Snapshot vuoto');const cache=await caches.open(offlineCacheName);await cache.put(location.origin+'/yugioh/__duello_prices__',new Response(JSON.stringify(snapshot),{headers:{'Content-Type':'application/json'}}));window.cardmarketSnapshot=snapshot;renderMarketStrip();status.textContent='Prezzi aggiornati · '+(snapshot.date||'data non disponibile');}catch(e){status.textContent=e.message}}),control('Verifica archivio' ,'secondary',async()=>{try{const cache=await caches.open(offlineCacheName);const keys=await cache.keys();const saved=new Set(keys.map(k=>k.url));const cards=catalog?.cards||[];const missing=cards.filter(c=>!c.print||!saved.has(c.print));status.textContent=`Carte con immagine archiviata: ${cards.length-missing.length}/${cards.length} · ${keys.length} risorse locali. Verifica presenza, non integrità delle immagini.`}catch(e){status.textContent=e.message}}));navigator.storage?.estimate?.().then(e=>{panel.append(item('p','market-source',`Spazio browser utilizzato: ${Math.round(e.usage/1048576)} MB · quota stimata ${Math.round(e.quota/1048576)} MB`))}).catch(()=>{});openDialog('Profilo e archivio offline',panel);}
 const offlineIndicator=item('span','offline-indicator','Offline');offlineIndicator.hidden=navigator.onLine;document.querySelector('.viewer-actions').append(offlineIndicator);for(const event of ['online','offline'])window.addEventListener(event,()=>{offlineIndicator.hidden=navigator.onLine});
