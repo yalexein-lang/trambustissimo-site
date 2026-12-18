@@ -1,0 +1,2330 @@
+if(typeof document==='undefined'){
+const SNAP='duello-yugioh-offline-snapshot-v1', RUNTIME='duello-yugioh-runtime-v1';
+const manifest={id:'/yugioh/',name:'Duello Teca',short_name:'Duello Teca',start_url:'/yugioh/',scope:'/yugioh/',display:'standalone',background_color:'#17171b',theme_color:'#20232f',icons:[{src:'/yugioh/app.js?icon=192',sizes:'192x192',type:'image/svg+xml',purpose:'any'},{src:'/yugioh/app.js?icon=512',sizes:'512x512',type:'image/svg+xml',purpose:'any'}]};
+self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));self.addEventListener('activate',e=>e.waitUntil((async()=>{const c=await caches.open(SNAP);const price=self.location.origin+'/yugioh/__duello_prices__';if(!await c.match(price)){const keys=await c.keys();const k=keys.find(k=>new URL(k.url).pathname==='/yugioh/catalog.js');if(k){try{const r=await c.match(k);const m=(await r.text()).match(/window\.cardmarketSnapshot\s*=\s*(\{[^\n]+\});/);if(m){const v=JSON.parse(m[1]);if(v.cards)await c.put(price,new Response(JSON.stringify(v),{headers:{'Content-Type':'application/json'}}))}}catch{}}}await self.clients.claim()})()));
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).pathname.startsWith('/api/profile'))return;const u=new URL(e.request.url);if(u.origin===self.location.origin&&u.pathname==='/yugioh/app.js'&&u.searchParams.has('manifest')){e.respondWith(new Response(JSON.stringify(manifest),{headers:{'Content-Type':'application/manifest+json'}}));return}if(u.origin===self.location.origin&&u.pathname==='/yugioh/app.js'&&u.searchParams.has('icon')){e.respondWith(new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#20232f"/><rect x="144" y="91" width="224" height="330" rx="18" fill="#332c42" stroke="#e6c997" stroke-width="12"/><path d="M256 150L320 256L256 362L192 256Z" fill="#e6c997"/></svg>',{headers:{'Content-Type':'image/svg+xml'}}));return}e.respondWith((async()=>{const snap=await caches.open(SNAP);const saved=e.request.cache==='reload'?null:await snap.match(e.request,{ignoreSearch:e.request.mode==='navigate'});const shell=u.origin===self.location.origin&&['/yugioh/','/yugioh/index.html','/yugioh/app.js','/yugioh/style.css','/yugioh/catalog.js'].includes(u.pathname);if(saved&&!shell)return saved;if(!saved&&e.request.cache!=='reload'&&e.request.destination==='image'&&u.hostname==='images.ygoprodeck.com'&&/^\/images\/cards_small\/\d+\.jpg$/.test(u.pathname)){const full=new URL(u);full.pathname=full.pathname.replace('/cards_small/','/cards/');const original=await snap.match(full.href);if(original){try{if(original.type!=='opaque'&&typeof OffscreenCanvas!=='undefined'){const bitmap=await createImageBitmap(await original.clone().blob());const w=Math.min(240,bitmap.width),h=Math.round(bitmap.height*w/bitmap.width);const canvas=new OffscreenCanvas(w,h);canvas.getContext('2d').drawImage(bitmap,0,0,w,h);bitmap.close();const blob=await canvas.convertToBlob({type:'image/jpeg',quality:.85});return new Response(blob,{headers:{'Content-Type':'image/jpeg'}})}}catch{}return original;}}const cache=await caches.open(RUNTIME);try{const r=await fetch(e.request);if(r.ok&&e.request.destination!=='image'&&u.origin===self.location.origin&&shell){try{await cache.put(e.request,r.clone())}catch{}}return r}catch(err){const r=await cache.match(e.request)||saved;if(r)return r;throw err}})())});
+}else{
+"use strict";
+
+const select = selector => document.querySelector(selector);
+const views = [...document.querySelectorAll(".view")];
+const stage = select("#stage");
+const slot = select("#card-slot");
+const dialog = select("#dialog");
+const dialogContent = select("#dialog-content");
+const query = select("#query");
+const inspection = select("#inspection");
+const inspectViewport = select("#inspect-viewport");
+const inspectPlane = select("#inspect-plane");
+const printImageCache = new Map();
+const inspectPointers = new Map();
+let inspectedCard;
+let inspectScale = 1;
+let inspectFit = 1;
+let inspectX = 0;
+let inspectY = 0;
+let inspectTap;
+let lastCardTap;
+let lastInspectionTap;
+const keyboardNav = [...document.querySelectorAll(".main-nav [data-view]")];
+const collectionKey = "duello-teca.collections.v1";
+const languageKey = "duello-teca.face-language.v1";
+const editionKey = "duello-teca.editions.v1";
+const editionSelections = readEditionSelections();
+const favoriteKey = "duello-teca.favorites.v1";
+const foilKey = "duello-teca.foil.v1";
+const favorites = readFavorites();
+const cardCollator = new Intl.Collator("it", { numeric: true, sensitivity: "base" });
+const dateFormatter = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeZone: "UTC" });
+const numberFormat = new Intl.NumberFormat("it");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let foilEnabled = readFoilSetting();
+let tiltEnabled = false;
+let tiltOrigin;
+let tiltStatus;
+let tiltTimer;
+let lightFrame = 0;
+const light = { x: .34, y: .28 };
+let lightTarget = { ...light };
+const pageSize = 48;
+
+let catalog;
+let deck = [];
+let deckTitle = "Sfoglia le carte";
+let deckKind = "";
+let deckRarity = "";
+let deckPool = [];
+let deckPoolTitle = "";
+let deckFilters = {};
+let deckEditionOverrides = new Map();
+let position = 0;
+let view = "browse";
+let type = "all";
+let rarityFilter = "";
+let resultLimit = pageSize;
+let requestState = "loading";
+let collections = readCollections();
+let toastTimer;
+let drag;
+let focusMode = false;
+let nativeFullscreen = false;
+let faceLanguage = readFaceLanguage();
+const copyLayouts = new WeakMap();
+const titleLayouts = new WeakMap();
+const pendingPendulum = new Map();
+let pendulumTimer;
+const faceObserver = new ResizeObserver(entries => {
+  for (const { target } of entries) {
+    if (target.classList.contains("card")) fitFaceGeometry(target);
+    else if (target.classList.contains("face-box")) fitDescription(target);
+    else fitTitle(target.closest(".face-name"));
+  }
+  updatePrintNote();
+});
+
+
+function item(tag, className, value) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (value !== undefined) node.textContent = value;
+  return node;
+}
+
+function control(label, className, handler) {
+  const node = item("button", className, label);
+  node.type = "button";
+  node.addEventListener("click", handler);
+  return node;
+}
+
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS(svg.namespaceURI, "use");
+  use.setAttribute("href", "#" + name);
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(use);
+  return svg;
+}
+
+function readFavorites() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(favoriteKey));
+    return new Set(Array.isArray(saved) ? saved.filter(id => typeof id === "string" && /^\d{8,9}$/.test(id)) : []);
+  } catch { return new Set(); }
+}
+
+function favoriteCards() {
+  return [...new Set([...favorites].reverse().map(id => catalog?.byId.get(id)).filter(Boolean))];
+}
+
+function favoriteId(card) {
+  if (favorites.has(card.id)) return card.id;
+  return card.printIds.find(id => favorites.has(id)) || null;
+}
+
+function updateFavorites() {
+  const button = select("#favorite-card");
+  const card = currentCard();
+  const active = Boolean(card && favoriteId(card));
+  button.disabled = !card;
+  button.setAttribute("aria-pressed", String(active));
+  button.setAttribute("aria-label", active ? "Rimuovi dai preferiti" : "Aggiungi ai preferiti");
+  button.title = button.getAttribute("aria-label");
+  select("#favorites-shelf").disabled = !catalog;
+}
+
+function markFavorite(card, add = true) {
+  if (!card) return;
+  const existing = favoriteId(card);
+  if (add && existing) {
+    announce("La carta è già nei preferiti");
+    return;
+  }
+  if (!add && !existing) return;
+  if (add) favorites.add(card.id);
+  else favorites.delete(existing);
+  try {
+    localStorage.setItem(favoriteKey, JSON.stringify([...favorites]));
+    announce(add ? "Aggiunta ai preferiti" : "Rimossa dai preferiti");
+  } catch {
+    announce("Preferiti aggiornati per questa sessione");
+  }
+  if (!add && deckKind === "favorites") {
+    deck = deck.filter(entry => entry.id !== card.id);
+    deckPool = deckPool.filter(entry => entry.id !== card.id);
+    position = Math.max(0, Math.min(position, deck.length - 1));
+    renderCard();
+  } else updateFavorites();
+}
+
+function openFavorites() {
+  if (!catalog) return;
+  if (dialog.open) dialog.close();
+  const cards = favoriteCards();
+  setDeck(cards, "Preferiti", 0, { kind: "favorites" });
+}
+
+function readEditionSelections() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(editionKey));
+    if (Array.isArray(saved)) {
+      return new Map(saved.filter(pair => Array.isArray(pair) &&
+        /^\d{8,9}$/.test(pair[0]) && (typeof pair[1] === "string" || pair[1] === null)));
+    }
+  } catch { /* An unavailable preference does not affect the catalogue. */ }
+  return new Map();
+}
+
+function selectedEdition(card) {
+  if (deckEditionOverrides.has(card.id)) return deckEditionOverrides.get(card.id);
+  const available = editionSelections.get(card.id);
+  const saved = available ? card.editions.find(edition => edition.key === available) : null;
+  const match = edition => (!deckRarity || edition.group === deckRarity) &&
+    (!deckFilters.expansion || edition.set === deckFilters.expansion);
+  if (saved && match(saved)) return saved;
+  return deckRarity || deckFilters.expansion ? card.editions.find(match) || null : null;
+}
+
+const finishes = {
+  rare: { pattern: "rare", ink: "silver", message: "Nome argentato. Illustrazione opaca." },
+  super: { pattern: "super", marks: "modern", message: "Lamina liscia sull’illustrazione. Nome opaco." },
+  ultra: { pattern: "ultra", ink: "gold", marks: "modern", message: "Nome dorato e lamina liscia sull’illustrazione." },
+  secret: { pattern: "secret", ink: "iridescent", tile: "diagonal", marks: "modern",
+    message: "Punti iridescenti in diagonale sull’illustrazione e lettere cangianti." },
+  prismatic: { pattern: "prismatic", ink: "iridescent", tile: "grid", marks: "modern",
+    message: "Griglia di riflessi orizzontali e verticali sull’illustrazione." },
+  starlight: { pattern: "starlight", ink: "iridescent", tile: "grid", frame: true, marks: "modern",
+    message: "Griglia prismatica su illustrazione e cornice. Riquadro del testo leggibile." },
+  quarter: { pattern: "quarter", ink: "champagne", tile: "grid", frame: true, marks: "modern",
+    message: "Nome oro champagne e lamina Secret su illustrazione e cornice." },
+  platinum: { pattern: "platinum", ink: "silver", tile: "diagonal", frame: true,
+    message: "Lamina diagonale color platino su illustrazione e cornice." },
+  parallel: { pattern: "parallel", tile: "grid", frame: true,
+    message: "Rivestimento a reticolo su illustrazione e cornice." },
+  parallelGold: { pattern: "parallel", ink: "gold", tile: "grid", frame: true,
+    message: "Nome dorato e rivestimento a reticolo su illustrazione e cornice." },
+  parallelSilver: { pattern: "parallel", ink: "silver", tile: "grid", frame: true,
+    message: "Nome argentato e rivestimento a reticolo su illustrazione e cornice." },
+  terminal: { pattern: "terminal", tile: "terminal", frame: true,
+    message: "Rivestimento Duel Terminal con punti di luce regolari." },
+  terminalGold: { pattern: "terminal", ink: "gold", tile: "terminal", frame: true,
+    message: "Nome dorato e punti di luce Duel Terminal sulla superficie." },
+  terminalSilver: { pattern: "terminal", ink: "silver", tile: "terminal", frame: true,
+    message: "Nome argentato e punti di luce Duel Terminal sulla superficie." },
+  star: { pattern: "star", tile: "star", frame: true, message: "Stelle riflettenti distribuite sul fronte della carta." },
+  mosaic: { pattern: "mosaic", tile: "mosaic", frame: true, message: "Tessere quadrate riflettenti distribuite sul fronte." },
+  shatter: { pattern: "shatter", tile: "shatter", frame: true, message: "Schegge di lamina con riflessi a vetro infranto." },
+  collector: { pattern: "collector", ink: "iridescent", tile: "fingerprint", frame: true, rim: true, marks: "always",
+    message: "Superficie granulosa con riflessi sulla cornice, sull’illustrazione e sul bordo del testo." },
+  collectorPrismatic: { pattern: "collector-prismatic", ink: "iridescent", tile: "dots", frame: true,
+    message: "Finitura Collector’s prismatica, con micro-punti lucidi sulla cornice e sul fronte." },
+  ultimate: { pattern: "ultimate", ink: "gold", tile: "relief", marks: "always",
+    message: "Nome dorato e rilievo sull’illustrazione, sul suo bordo e sui simboli." },
+  ultimatePrismatic: { pattern: "ultimate-prismatic", ink: "gold", tile: "etched", marks: "always",
+    message: "Rilievo con effetto di vernice lucida e riflessi prismatici sull’illustrazione." },
+  ghost: { pattern: "ghost", ink: "silver", message: "Illustrazione pallida a riflesso perlaceo e nome argentato." },
+  ghostGold: { pattern: "ghost", ink: "gold", message: "Illustrazione pallida che recupera colore all’inclinazione, con nome dorato." },
+  ghostFrame: { pattern: "ghost", ink: "gold", frame: true, rim: true,
+    message: "Illustrazione a effetto Ghost con bordi e nome dorati." },
+  gold: { pattern: "gold", ink: "gold", frame: true, rim: true,
+    message: "Bordi, nome e cornice del testo in oro, con illustrazione foil." },
+  premiumGold: { pattern: "premium-gold", ink: "gold", frame: true, rim: true, marks: "always",
+    message: "Bordi metallici dorati in rilievo e dettagli lucidi. Simulazione della stampa Premium Gold." },
+  goldSecret: { pattern: "gold-secret", ink: "champagne", tile: "diagonal", frame: true, rim: true,
+    message: "Bordi dorati e trama diagonale Secret sull’illustrazione." },
+  pharaoh: { pattern: "pharaoh", ink: "champagne", tile: "glyphs",
+    message: "Lamina Ultra con un motivo inciso stilizzato nella luce." }
+};
+
+function foilFinish(edition) {
+  const name = edition?.name?.toLowerCase().trim() || "";
+  const newTreatment = /rarity collection|quarter century bonanza|quarter century stampede/i.test(edition?.set || "");
+  if (name.includes("ghost/gold")) return finishes.ghostFrame;
+  if (name.includes("ghost rare")) return edition.date && edition.date < "2009-03-03" ? finishes.ghost : finishes.ghostGold;
+  if (name.includes("collector")) return newTreatment ? finishes.collectorPrismatic : finishes.collector;
+  if (name.includes("ultimate")) return newTreatment ? finishes.ultimatePrismatic : finishes.ultimate;
+  if (name.includes("quarter century")) return finishes.quarter;
+  if (name.includes("pharaoh")) return finishes.pharaoh;
+  if (name.includes("starlight")) return finishes.starlight;
+  if (name.includes("platinum")) return finishes.platinum;
+  if (name.includes("prismatic")) return finishes.prismatic;
+  if (name.includes("gold secret")) return finishes.goldSecret;
+  if (name.includes("premium gold")) return finishes.premiumGold;
+  if (name.includes("gold")) return finishes.gold;
+  if (name.includes("starfoil")) return finishes.star;
+  if (name.includes("mosaic")) return finishes.mosaic;
+  if (name.includes("shatterfoil")) return finishes.shatter;
+  if (name.includes("duel terminal")) {
+    if (name.includes("ultra")) return finishes.terminalGold;
+    if (name.startsWith("duel terminal rare parallel")) return finishes.terminalSilver;
+    return finishes.terminal;
+  }
+  if (name.includes("ultra parallel")) return finishes.parallelGold;
+  if (name.startsWith("rare parallel")) return finishes.parallelSilver;
+  if (name.includes("parallel")) return finishes.parallel;
+  if (name.includes("secret")) return finishes.secret;
+  if (name.startsWith("ultra rare")) return finishes.ultra;
+  if (name === "super rare") return finishes.super;
+  if (name === "rare") return finishes.rare;
+  return null;
+}
+
+const foilTiles = new Map();
+
+function foilTile(kind) {
+  if (foilTiles.has(kind)) return foilTiles.get(kind);
+  const canvas = document.createElement("canvas");
+  const size = 96;
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return "";
+  let seed = 59;
+  function random() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  const shade = alpha => "rgba(255,255,255," + alpha + ")";
+  function polygon(points, color) {
+    ctx.beginPath();
+    points.forEach(([x, y], index) => index ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  if (kind === "diagonal") {
+    for (let y = -8; y < 102; y += 12) {
+      for (let x = -24; x < 111; x += 16) {
+        const shift = (y + 8) * .67 % 16;
+        polygon([[x+shift,y], [x+shift+12,y+4], [x+shift+8,y+7], [x+shift-2,y+2]], shade(.22 + random() * .72));
+      }
+    }
+  } else if (kind === "grid" || kind === "mosaic") {
+    const pitch = kind === "mosaic" ? 16 : 12;
+    for (let y = 0; y < size; y += pitch) {
+      for (let x = 0; x < size; x += pitch) {
+        ctx.fillStyle = shade(.22 + random() * .72);
+        ctx.fillRect(x+1, y+1, pitch-(kind === "mosaic" ? 2 : 5), pitch-(kind === "mosaic" ? 2 : 5));
+        if (kind === "grid") {
+          ctx.fillStyle = shade(.38);
+          ctx.fillRect(x, y, pitch, 1.3);
+          ctx.fillRect(x, y, 1.3, pitch);
+        }
+      }
+    }
+  } else if (kind === "star") {
+    for (let y = 12; y <= 84; y += 24) {
+      for (let x = 12; x <= 84; x += 24) {
+        const radius = 4 + random() * 5;
+        const centerX = x + (random() - .5) * 7;
+        const centerY = y + (random() - .5) * 7;
+        const points = Array.from({ length: 10 }, (_, n) => {
+          const angle = n * Math.PI / 5 - Math.PI / 2;
+          const r = n % 2 ? radius * .4 : radius;
+          return [centerX + Math.cos(angle) * r, centerY + Math.sin(angle) * r];
+        });
+        polygon(points, shade(.46 + random() * .53));
+      }
+    }
+  } else if (kind === "shatter") {
+    const pitch = 16;
+    const points = Array.from({ length: 7 }, (_, y) =>
+      Array.from({ length: 7 }, (_, x) => [
+        x * pitch + (x && x < 6 ? (random()-.5) * 14 : 0),
+        y * pitch + (y && y < 6 ? (random()-.5) * 14 : 0)
+      ]));
+    for (let y = 0; y < 6; y++) {
+      for (let x = 0; x < 6; x++) {
+        const a = points[y][x], b = points[y][x+1], c = points[y+1][x], d = points[y+1][x+1];
+        const cut = random() > .5 ? [[a,b,d],[a,c,d]] : [[a,b,c],[b,c,d]];
+        for (const facet of cut) polygon(facet, shade(.08 + random()*.85));
+      }
+    }
+  } else if (kind === "fingerprint") {
+    for (let i = 1; i < 25; i++) {
+      ctx.beginPath();
+      ctx.ellipse(48, 48, i * 2.8, i * 3.9, -.52, 0, Math.PI * 2);
+      ctx.strokeStyle = shade(.38 + random() * .52);
+      ctx.lineWidth = .8 + random() * .6;
+      ctx.stroke();
+    }
+  } else if (kind === "etched") {
+    for (let y = 0; y < size; y += 6) {
+      for (let x = 0; x < size; x += 6) {
+        const a = .25 + random() * .65;
+        polygon([[x,y+3],[x+3,y],[x+6,y+3],[x+3,y+6]], shade(a));
+        ctx.clearRect(x+2, y+2, 2, 2);
+      }
+    }
+  } else if (kind === "relief") {
+    for (let index = 0; index < 19; index++) {
+      ctx.beginPath();
+      for (let x = 0; x <= size; x += 2) {
+        const y = index * 6 + Math.sin(x / 14 + index * .24) * (3 + index * .14);
+        if (!x) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = shade(.28 + random() * .57);
+      ctx.lineWidth = index % 4 === 0 ? 2.8 : 1.1;
+      ctx.stroke();
+    }
+  } else if (kind === "glyphs") {
+    for (let y = 4; y < size; y += 17) {
+      for (let x = 4; x < size; x += 16) {
+        ctx.strokeStyle = shade(.32 + random() * .54);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x, y+4);
+        ctx.lineTo(x+4, y);
+        ctx.lineTo(x+9, y+4);
+        ctx.moveTo(x+4, y);
+        ctx.lineTo(x+4, y+10);
+        ctx.lineTo(x+9, y+10);
+        ctx.stroke();
+      }
+    }
+  } else {
+    const pitch = kind === "terminal" ? 9 : kind === "dots" ? 7 : 5;
+    for (let y = 3; y < size - 2; y += pitch) {
+      for (let x = 3; x < size - 2; x += pitch) {
+        const irregular = kind === "grain" ? 2.8 : .9;
+        if (kind === "grain" && random() < .18) continue;
+        ctx.beginPath();
+        ctx.ellipse(x + (random()-.5)*irregular, y + (random()-.5)*irregular,
+          .62 + random() * (kind === "terminal" ? 2.1 : 1.6), .65 + random()*1.25, 0, 0, Math.PI*2);
+        ctx.fillStyle = shade(.24 + random() * .72);
+        ctx.fill();
+      }
+    }
+  }
+  const texture = "url(" + canvas.toDataURL("image/png") + ")";
+  foilTiles.set(kind, texture);
+  return texture;
+}
+
+// One reusable GPU surface for the active browsing card. Other views retain CSS.
+let gpuFoil;
+const gpuModes = {super:0,ultra:0,secret:1,prismatic:2,starlight:3,quarter:4,platinum:5,parallel:6,terminal:7,mosaic:8,collector:9,"collector-prismatic":10,ultimate:11,"ultimate-prismatic":12,star:13,shatter:14,gold:15,"premium-gold":16,"gold-secret":17,pharaoh:18};
+let gpuScale=1, gpuSampleCount=0;
+function renderGpuFoil(node, x, y) {
+  if (!(slot.contains(node) || (inspection.open && inspection.contains(node))) || !Object.hasOwn(gpuModes,node.dataset.foil)) return false;
+  try {
+    if (!gpuFoil) {
+      const canvas = document.createElement('canvas');
+      canvas.className = 'gpu-foil'; canvas.setAttribute('aria-hidden','true');
+      const gl = canvas.getContext('webgl', {alpha:true, antialias:false, powerPreference:'high-performance', premultipliedAlpha:false});
+      if (!gl) return false;
+      const compile = (type,source) => { const s=gl.createShader(type); gl.shaderSource(s,source); gl.compileShader(s); if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s; };
+      const program=gl.createProgram();
+      gl.attachShader(program,compile(gl.VERTEX_SHADER,'attribute vec2 p; varying vec2 uv; void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}'));
+      gl.attachShader(program,compile(gl.FRAGMENT_SHADER,`precision mediump float; varying vec2 uv; uniform vec2 light; uniform float mode;
+      void main(){vec2 q=vec2(uv.x,1.-uv.y); float angle=(light.x-.5)*1.8; vec2 d=vec2(cos(angle),sin(angle)); float t=dot(q-light,d); float beam=exp(-t*t*24.); float phase=t*12.+light.y*3.; vec3 rgb=.5+.5*cos(phase+vec3(0.,2.094,4.188)); float grain=1.; if(mode>0.5){vec2 z=q*vec2(85.,85.); float a=pow(abs(sin((z.x+z.y)*3.14159)),10.); float b=pow(abs(sin(z.x*3.14159)*sin(z.y*3.14159)),7.); grain=mode<1.5?a:b; if(mode>2.5&&mode<4.5){vec2 k=q*vec2(125.,125.);grain=pow(abs(sin(k.x*3.14159)*sin(k.y*3.14159)),5.);if(mode>3.5)rgb=mix(rgb,vec3(1.,.88,.65),.45);} if(mode>4.5&&mode<5.5){grain=a;rgb=mix(rgb,vec3(.85,.91,1.),.7);} if(mode>5.5&&mode<6.5){grain=b;} if(mode>6.5&&mode<7.5){grain=1.-smoothstep(.12,.34,length(fract(q*24.)-.5));} if(mode>7.5&&mode<8.5){vec2 cell=floor(q*22.);grain=.2+.8*fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);rgb=.5+.5*cos(phase+grain*6.+vec3(0.,2.094,4.188));}} if(mode>8.5&&mode<12.5){vec2 k=q*vec2(95.,95.);float ridge=sin(k.x*2.+sin(k.y*.22)*4.+sin(k.x*.12)*3.);float relief=pow(max(0.,ridge*cos(angle)+.35),2.);grain=clamp(relief,.04,1.);if(mode>10.5)rgb=mix(rgb,vec3(.92,.83,.62),.65);if(mode>11.5||mode>9.5&&mode<10.5)rgb=mix(rgb,vec3(.5+.5*cos(phase),.8,.95),.45);} if(mode>12.5&&mode<13.5){vec2 k=abs(fract(q*18.)-.5);grain=1.-smoothstep(.035,.075,min(k.x,k.y)+max(k.x,k.y)*.18);rgb=mix(rgb,vec3(.9,.95,1.),.65);} if(mode>13.5&&mode<14.5){vec2 k=q*19.;float f=fract(sin(dot(floor(k),vec2(12.9898,78.233)))*43758.5453);grain=pow(abs(sin((k.x+k.y*(f+.4))*3.14159)),2.);rgb=.5+.5*cos(phase+f*6.+vec3(0.,2.094,4.188));} if(mode>14.5){rgb=mix(vec3(.78,.48,.12),vec3(1.,.92,.68),beam);grain=.65;if(mode>15.5&&mode<16.5){grain=.35+.65*pow(abs(sin(q.x*170.+sin(q.y*32.))),3.);}if(mode>16.5&&mode<17.5){grain=pow(abs(sin((q.x+q.y)*267.)),8.);rgb=mix(rgb,.5+.5*cos(phase+vec3(0.,2.094,4.188)),.35);}if(mode>17.5){vec2 k=fract(q*vec2(12.,16.));grain=max(1.-smoothstep(.035,.09,abs(k.x-.5)),1.-smoothstep(.035,.09,abs(length(k-.5)-.28)));}} float alpha=beam*(mode<.5?.38:.66*grain); gl_FragColor=vec4(mix(rgb,vec3(1.),.24),alpha);}`));
+      gl.linkProgram(program); if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program)); gl.useProgram(program);
+      const buffer=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buffer); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW); const p=gl.getAttribLocation(program,'p'); gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);
+      gpuFoil={canvas,gl,light:gl.getUniformLocation(program,'light'),mode:gl.getUniformLocation(program,'mode')};
+      canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();canvas.closest('.card')?.removeAttribute('data-gpu-foil');gpuFoil=null;canvas.remove();});
+    }
+    const {canvas,gl}=gpuFoil; const art=node.querySelector('.foil-art'); if(!art) return false;
+    if(canvas.parentElement!==art){canvas.closest('.card')?.removeAttribute('data-gpu-foil');art.append(canvas);}
+    const w=Math.min(768,Math.max(1,Math.round(art.clientWidth*Math.min(devicePixelRatio,2)*gpuScale))); const h=Math.min(768,Math.max(1,Math.round(art.clientHeight*Math.min(devicePixelRatio,2)*gpuScale)));
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
+    gl.uniform2f(gpuFoil.light,x,y); gl.uniform1f(gpuFoil.mode,gpuModes[node.dataset.foil]); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); node.setAttribute('data-gpu-foil',''); return true;
+  } catch { node.removeAttribute('data-gpu-foil'); return false; }
+}
+function applyFinish(node, card, edition) {
+  node.removeAttribute('data-gpu-foil');
+  const finish = foilEnabled ? foilFinish(edition) : null;
+  if (finish) node.dataset.foil = finish.pattern;
+  else delete node.dataset.foil;
+  if (finish?.ink) node.dataset.foilInk = finish.ink;
+  else delete node.dataset.foilInk;
+  node.toggleAttribute("data-foil-frame", Boolean(finish?.frame));
+  node.toggleAttribute("data-foil-rim", Boolean(finish?.rim));
+  if (finish?.tile) node.style.setProperty("--foil-tile", foilTile(finish.tile));
+  else node.style.removeProperty("--foil-tile");
+
+  const marks = node.querySelector(".foil-marks");
+  if (!marks) return finish;
+  const modernMarks = finish?.marks === "modern" && Boolean(edition?.date && edition.date >= "2017-07-07");
+  if (finish?.marks === "always" || modernMarks) {
+    const overlays = [];
+    if (card.attribute || card.kind === "spell" || card.kind === "trap") overlays.push(item("span", "foil-attribute"));
+    if (card.levelValue > 0) {
+      const row = item("span", "foil-pips");
+      for (let i = 0; i < Math.min(13, card.levelValue); i++) row.append(item("span", "foil-pip"));
+      overlays.push(row);
+    }
+    marks.replaceChildren(...overlays);
+  } else marks.replaceChildren();
+  return finish;
+}
+
+function readFoilSetting() {
+  try { return localStorage.getItem(foilKey) !== "off"; }
+  catch { return true; }
+}
+
+function clampLight(value) {
+  return Math.max(.03, Math.min(.97, value));
+}
+
+function resetLight() {
+  queueLight(.34, .28);
+}
+
+function queueLight(x, y) {
+  lightTarget = { x: clampLight(x), y: clampLight(y) };
+  if (drag) return;
+  if (!lightFrame && !reducedMotion.matches) lightFrame = requestAnimationFrame(paintLight);
+}
+
+let lastFoilPaint = 0;
+const foilPaintCache = new WeakMap();
+const frameSamples = [];
+let previousFrameTime = 0;
+window.duelloPerformance = () => {
+  const sorted = [...frameSamples].sort((a,b)=>a-b);
+  const mean = sorted.reduce((a,b)=>a+b,0)/Math.max(1,sorted.length);
+  return {samples:sorted.length, fps:mean?Math.round(1000/mean):null, p95ms:sorted[Math.floor((sorted.length-1)*.95)]??null, webgl:!!gpuFoil, gpuScale};
+};
+function paintLight(now = performance.now()) {
+  if (drag) { lightFrame = 0; return; }
+  const active = inspection.open ? inspection.querySelector('.card[data-foil]') : !dialog.open && slot.querySelector('.card[data-foil]:not(.departing)');
+  const gpuCandidate = active && Object.hasOwn(gpuModes,active.dataset.foil);
+  if (!gpuCandidate && now - lastFoilPaint < 30) { lightFrame = requestAnimationFrame(paintLight); return; }
+  if(previousFrameTime && now-previousFrameTime<100){frameSamples.push(now-previousFrameTime);if(frameSamples.length>240)frameSamples.shift();}
+  previousFrameTime=now;
+  if(gpuCandidate && ++gpuSampleCount%30===0 && frameSamples.length>=30){const recent=frameSamples.slice(-30);const slow=recent.filter(t=>t>22).length;if(slow>10)gpuScale=Math.max(.55,gpuScale*.85);else if(slow<2)gpuScale=Math.min(1,gpuScale+.05);}
+  lastFoilPaint = now;
+  const motionX = lightTarget.x - light.x;
+  const motionY = lightTarget.y - light.y;
+  const moving = Math.abs(motionX) + Math.abs(motionY) > .003;
+  light.x = moving ? light.x + motionX * .24 : lightTarget.x;
+  light.y = moving ? light.y + motionY * .24 : lightTarget.y;
+  const properties = {
+    "--light-x": (light.x * 100).toFixed(1) + "%",
+    "--light-y": (light.y * 100).toFixed(1) + "%",
+    "--foil-angle": (128 + (light.x - .5) * 112 + (light.y - .5) * 32).toFixed(1) + "deg",
+    "--foil-glint": (17 + (light.x * .72 + light.y * .28) * 65).toFixed(1) + "%",
+    "--foil-power": (.72 + Math.sin(light.x * Math.PI) * .15 - Math.abs(light.y - .5) * .16).toFixed(3),
+    "--diffraction-phase": ((light.x - .5) * 145 + (light.y - .5) * 75).toFixed(1) + "deg",
+    "--facet-angle": (45 + (light.x - .5) * 52).toFixed(1) + "deg",
+    "--facet-position": (light.y * 100).toFixed(1) + "%",
+    "--relief-x": ((light.x - .5) * 1.8).toFixed(2) + "px",
+    "--relief-y": ((light.y - .5) * 1.8).toFixed(2) + "px",
+    "--ghost-x": ((light.x - .5) * 2.8).toFixed(2),
+    "--ghost-y": ((light.y - .5) * 1.4).toFixed(2),
+    "--ghost-color": (.025 + .48 * Math.pow(Math.min(1, Math.abs(light.x - .5) * 2), 1.7)).toFixed(3),
+    "--ghost-reveal": (.28 + .66 * Math.pow(Math.min(1, Math.hypot(light.x - .5, light.y - .5) * 1.42), 1.3)).toFixed(3),
+    "--ghost-depth": ((light.x - .5) * 1.4).toFixed(2) + "cqw",
+    "--shadow-x": ((.5 - light.x) * 19).toFixed(1) + "px",
+    "--shadow-y": (7 + (1 - light.y) * 14).toFixed(1) + "px"
+  };
+  const surfaces = inspection.open ? [...inspection.querySelectorAll('.card[data-foil]')] : dialog.open && dialog.classList.contains("compare-dialog") ? [...dialog.querySelectorAll('.card[data-foil]')] : [...slot.querySelectorAll('.card[data-foil]:not(.departing)')];
+  for (const surface of surfaces) {
+    const gpuRendered = renderGpuFoil(surface, light.x, light.y);
+    const rarity = surface.dataset.foil;
+    const titleMetal=surface.hasAttribute('data-foil-ink');
+    let previous = foilPaintCache.get(surface);
+    if (!previous) { previous = {}; foilPaintCache.set(surface, previous); }
+    for (const [name, value] of Object.entries(properties)) {
+      const titleProperty=titleMetal&&['--foil-angle','--foil-glint','--light-x','--light-y','--foil-power','--diffraction-phase'].includes(name);
+      if(rarity==='rare'&&!titleProperty)continue;
+      if (!titleProperty && gpuRendered && !surface.hasAttribute('data-foil-frame') && !surface.hasAttribute('data-foil-rim') && !name.startsWith('--relief-')) continue;
+      if (name.startsWith('--ghost-') && rarity !== 'ghost') continue;
+      if (name.startsWith('--relief-') && !/ultimate|collector|pharaoh/.test(rarity)) continue;
+      if (name.startsWith('--shadow-')) continue;
+      if (previous[name] !== value) { surface.style.setProperty(name, value); previous[name] = value; }
+    }
+  }
+  lightFrame = moving && !reducedMotion.matches ? requestAnimationFrame(paintLight) : 0;
+  if (!lightFrame) previousFrameTime=0;
+}
+
+function orientationAngle() {
+  return Number(screen.orientation?.angle ?? window.orientation ?? 0);
+}
+
+function handleTilt(event) {
+  if (!tiltEnabled || !foilEnabled || document.hidden || reducedMotion.matches ||
+      !Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return;
+  const angle = orientationAngle();
+  if (!tiltOrigin || tiltOrigin.angle !== angle) {
+    tiltOrigin = { angle, beta: event.beta, gamma: event.gamma };
+    clearTimeout(tiltTimer);
+    if (tiltStatus?.isConnected) tiltStatus.textContent = "Inclinazione attiva. Muovi leggermente il telefono.";
+    resetLight();
+  }
+  if(view==='expansions'){const pack=document.querySelector('.expansion-stage .expansion-cover');if(pack&&!pack.disabled){const x=Math.max(-16,Math.min(16,event.gamma-tiltOrigin.gamma)),y=Math.max(-16,Math.min(16,event.beta-tiltOrigin.beta));pack.style.setProperty('--pack-x',x*.65+'deg');pack.style.setProperty('--pack-y',-y*.65+'deg');pack.style.setProperty('--pack-light',50+x*2+'%');pack.style.setProperty('--pack-glint',x*4+'%');}return;}
+  if (view !== "browse" || dialog.open || drag) return;
+  const radians = angle * Math.PI / 180;
+  const delta = (value, origin) => ((value - origin + 540) % 360) - 180;
+  const roll = delta(event.gamma, tiltOrigin.gamma);
+  const pitch = delta(event.beta, tiltOrigin.beta);
+  queueLight(.49 + (roll * Math.cos(radians) + pitch * Math.sin(radians)) / 66,
+    .46 + (pitch * Math.cos(radians) - roll * Math.sin(radians)) / 68);
+}
+
+function stopTilt() {
+  tiltEnabled = false;
+  tiltOrigin = undefined;
+  clearTimeout(tiltTimer);
+  window.removeEventListener("deviceorientation", handleTilt);
+  window.removeEventListener("devicemotion", handleGravityTilt);
+  resetLight();
+}
+
+function handleGravityTilt(event) {
+  const g = event.accelerationIncludingGravity;
+  if (!g || ![g.x,g.y,g.z].every(Number.isFinite)) return;
+  handleTilt({ beta: Math.atan2(-g.y, Math.hypot(g.x,g.z))*180/Math.PI,
+    gamma: Math.atan2(g.x, Math.hypot(g.y,g.z))*180/Math.PI });
+}
+
+async function startTilt(status) {
+  if (!window.isSecureContext || window.top !== window.self) {
+    status.textContent = "Apri Duello Teca direttamente in Chrome o Safari tramite HTTPS, non nel browser interno di un’app.";
+    return false;
+  }
+  let useGravity = false;
+  try {
+    const sensor = window.DeviceOrientationEvent;
+    const motion = window.DeviceMotionEvent;
+    // Request both sensor permissions within the original button gesture.
+    const orientationRequest = typeof sensor?.requestPermission === "function" ? sensor.requestPermission() : Promise.resolve(sensor ? "granted" : "unavailable");
+    const motionRequest = typeof motion?.requestPermission === "function" ? motion.requestPermission() : Promise.resolve(motion ? "granted" : "unavailable");
+    const [orientationResult, motionResult] = await Promise.allSettled([orientationRequest, motionRequest]);
+    if (orientationResult.value !== "granted") {
+      if (motionResult.value === "granted") useGravity = true;
+      else {
+        status.textContent = "Sensori bloccati dal browser. In Chrome: Impostazioni sito → Sensori di movimento → Consenti. Ricarica e riprova. Su Safari apri il sito direttamente e consenti la richiesta.";
+        return false;
+      }
+    }
+  } catch {
+    status.textContent = "Il sensore non è disponibile. Puoi muovere il riflesso con il dito.";
+    return false;
+  }
+  if (!foilEnabled || reducedMotion.matches) return false;
+  tiltOrigin = undefined;
+  tiltEnabled = true;
+  tiltStatus = status;
+  status.textContent = "Inclinazione attiva. Tieni il telefono fermo un istante per centrare il riflesso.";
+  if (useGravity) window.addEventListener("devicemotion", handleGravityTilt, { passive: true });
+  else window.addEventListener("deviceorientation", handleTilt, { passive: true });
+  tiltTimer = setTimeout(() => {
+    if (!tiltOrigin && !useGravity && window.DeviceMotionEvent && typeof window.DeviceMotionEvent.requestPermission !== "function") {
+      window.removeEventListener("deviceorientation", handleTilt);
+      window.addEventListener("devicemotion", handleGravityTilt, { passive: true });
+      tiltTimer = setTimeout(() => { if (!tiltOrigin) { stopTilt(); if(status.isConnected) status.textContent = "Nessun segnale: controlla i permessi dei sensori di movimento del browser e riapri Edizioni e rarità."; } }, 3000);
+    } else if (!tiltOrigin) { stopTilt(); if(status.isConnected) status.textContent = "Nessun segnale: controlla i permessi dei sensori di movimento del browser."; }
+  }, 3000);
+  return true;
+}
+
+function foilControls() {
+  const panel = item("div", "foil-settings");
+  const label = item("label", "", "Mostra riflessi");
+  const checkbox = item("input");
+  checkbox.type = "checkbox";
+  checkbox.checked = foilEnabled;
+  label.prepend(checkbox);
+  panel.append(label);
+  const tiltAvailable = isSecureContext && "DeviceOrientationEvent" in window && matchMedia("(any-pointer: coarse)").matches;
+  const status = item("p", "foil-feedback", tiltEnabled
+    ? "Puoi inclinare il telefono per muovere il riflesso." : "Muovi il dito o il puntatore sulla carta per spostare la luce.");
+  status.setAttribute("role", "status");
+  const tilt = control("", "secondary", async () => {
+    if (tiltEnabled) {
+      stopTilt();
+      status.textContent = "Inclinazione disattivata.";
+    } else {
+      tilt.disabled = true;
+      await startTilt(status);
+    }
+    syncTilt();
+  });
+
+  function syncTilt() {
+    tilt.textContent = tiltEnabled ? "Disattiva inclinazione" : "Usa inclinazione";
+    tilt.setAttribute("aria-pressed", String(tiltEnabled));
+    tilt.disabled = !foilEnabled || reducedMotion.matches;
+  }
+
+  checkbox.addEventListener("change", () => {
+    foilEnabled = checkbox.checked;
+    try { localStorage.setItem(foilKey, foilEnabled ? "on" : "off"); } catch { /* Keep the setting for this session. */ }
+    if (!foilEnabled) stopTilt();
+    status.textContent = foilEnabled ? "Riflessi attivi per le stampe che li prevedono." : "Riflessi disattivati.";
+    syncTilt();
+    syncEdition();
+  });
+  if (tiltAvailable) panel.append(tilt);
+  panel.append(status);
+  const diagnostic = item("p", "foil-feedback");
+  const refreshDiagnostic = () => { const d=window.duelloPerformance(); diagnostic.textContent = `WebGL: ${d.webgl?"inizializzato":"non inizializzato"} · ${d.fps??"—"} aggiornamenti/s · p95 ${d.p95ms?.toFixed(1)??"—"} ms · scala ${Math.round(d.gpuScale*100)}%`; };
+  panel.append(control("Aggiorna diagnostica grafica", "secondary", refreshDiagnostic),diagnostic);
+  refreshDiagnostic();
+  syncTilt();
+  return panel;
+}
+
+function syncEdition() {
+  const editionTool=document.getElementById('browse-tool-editions');const nextCard=currentCard();if(editionTool&&nextCard&&editionTool.dataset.cardId!==String(nextCard.id)){const minimized=editionTool.classList.contains('tool-minimized');openEditions(nextCard);}
+  const card = currentCard();
+  const bar = select("#edition-bar");
+  const button = select("#editions");
+  const shuffle = select("#shuffle-deck");
+  shuffle.hidden = deckKind !== "deck" || deck.length < 2;
+  button.hidden = !card?.editions.length;
+  bar.hidden = !catalog;
+  select("#browse-filter").setAttribute("aria-pressed", String(Boolean(deckFilters.query ||
+    deckFilters.category || deckFilters.attribute || deckFilters.expansion ||
+    (deckFilters.type && deckFilters.type !== "all") ||
+    (deckFilters.order && deckFilters.order !== "featured") || deckRarity)));
+  if (!card) return;
+  const edition = selectedEdition(card);
+  button.dataset.selected = String(Boolean(edition));
+  button.querySelector("span").textContent = edition
+    ? edition.name + " · " + edition.code : "Edizioni e rarità";
+  const front = slot.querySelector(".card:not(.departing)");
+  if (!front) return;
+  const finish = applyFinish(front, card, edition);
+  button.title = finish?.message || "Edizioni e rarità";
+}
+
+function chooseEdition(card, edition) {
+  deckEditionOverrides.set(card.id, edition);
+  editionSelections.set(card.id, edition?.key ?? null);
+  try { localStorage.setItem(editionKey, JSON.stringify([...editionSelections])); } catch { /* Keep the choice for this session. */ }
+  syncEdition();
+  closeBrowseTool("editions");
+  dialog.close();
+}
+
+function openEditions(card) {
+  const content = item("div");
+  content.append(item("p", "edition-source",
+    "La finitura è simulata sull’immagine di riferimento."));
+  const foilSettings=foilControls();
+  const fontSettings=item('div','copy-font-settings');const fontLabel=item('label','','Dimensione testo');const fontRange=item('input');fontRange.type='range';fontRange.min='100';fontRange.max='200';fontRange.step='5';fontRange.value=localStorage.getItem('duello-copy-zoom')||'100';fontRange.setAttribute('aria-label','Dimensione descrizioni');const fontValue=item('output','',fontRange.value+'%');fontLabel.append(fontValue);fontSettings.append(fontLabel,fontRange,item('small','','100%: adattamento automatico · oltre: scorrimento nel riquadro'));fontRange.oninput=()=>{localStorage.setItem('duello-copy-zoom',fontRange.value);fontValue.textContent=fontRange.value+'%';document.querySelectorAll('.face-box').forEach(box=>{const state=copyLayouts.get(box.firstElementChild);if(state){state.width=0;fitDescription(box);}});};
+  const label = item("label", "rarity-filter", "Filtra le stampe");
+  const filter = item("select");
+  filter.append(item("option", "", "Tutte le rarità"));
+  filter.firstElementChild.value = "";
+  const groups = new Set(card.editions.map(edition => edition.group));
+  for (const [value, name] of Object.entries(Catalog.rarities)) {
+    if (!groups.has(value)) continue;
+    const option = item("option", "", name);
+    option.value = value;
+    filter.append(option);
+  }
+  label.append(filter);
+  const list = item("div", "edition-list");
+  const active = selectedEdition(card);
+  const finishDescription=active?item("p", "foil-description", foilFinish(active)?.message || "Stampa senza finitura simulata."):null;
+  const reference = control("Immagine di riferimento", "edition-option", () => chooseEdition(card, null));
+  reference.setAttribute("aria-pressed", String(!active));
+  reference.classList.add("edition-reference");reference.replaceChildren(icon("cards"),item("span","","Immagine di riferimento"));
+  const prints = [...card.editions].sort((a, b) => Number(b.key === active?.key) - Number(a.key === active?.key) ||
+    compareDates(a.date, b.date, false));
+  for (const edition of prints) {
+    const row = control("", "edition-option", () => chooseEdition(card, edition));
+    row.dataset.group = edition.group;
+    const name = item("strong", "rarity-name", edition.name);
+    name.dataset.rarity = edition.group;
+    if(desktopTools()){
+      const swatch=item('span','edition-swatch');swatch.dataset.rarity=edition.group;swatch.setAttribute('aria-hidden','true');const set=catalog?.expansions.find(s=>s.name===edition.set);const packUrl=set&&(window.expansionItalian?.[set.name]||window.expansionItalian?.[set.code]||set.image);if(typeof packUrl==='string'&&/^https:\/\//.test(packUrl)){const image=item('img','edition-pack-image');image.loading='lazy';image.alt='';image.src=packUrl;image.onerror=()=>image.remove();swatch.append(image);}
+      const info=item('span','edition-print-info');info.append(name,item('span','edition-set-name',edition.set),item('span','edition-code',[edition.code,formatDate(edition.date)].filter(Boolean).join(' · ')));row.append(swatch,info,item("span","edition-selection-mark",edition.key===active?.key?"✓":""));row.classList.add('edition-visual-row');
+    }else row.append(name, item("span", "edition-code", [edition.set, edition.code, formatDate(edition.date)].filter(Boolean).join(" · ")));
+    row.setAttribute("aria-pressed", String(edition.key === active?.key));
+    list.append(row);
+  }
+  const editionSearch=item('input','edition-search');editionSearch.type='search';editionSearch.placeholder='Cerca espansione, codice o rarità';editionSearch.setAttribute('aria-label','Cerca edizioni');const editionCount=item('span','edition-result-count');const toolbar=item('div','edition-search-tools');const searchRow=item('div','edition-search-row');const clearSearch=control('×','edition-search-clear',()=>{editionSearch.value='';updatePrints();editionSearch.focus()});clearSearch.setAttribute('aria-label','Cancella ricerca edizioni');searchRow.append(editionSearch,clearSearch);toolbar.append(searchRow,editionCount);const empty=item('div','edition-empty','Nessuna stampa corrispondente.');const reset=control('Azzera filtri','secondary',()=>{editionSearch.value='';filter.value='';updatePrints()});empty.append(reset);list.append(empty);if(desktopTools()){editionSearch.value=localStorage.getItem('duello-edition-query')||'';const saved=localStorage.getItem('duello-edition-rarity')||'';if(Array.from(filter.options).some(o=>o.value===saved))filter.value=saved;}const updatePrints=()=>{let count=0;const q=editionSearch.value.trim().toLocaleLowerCase('it');for(const row of list.querySelectorAll('[data-group]')){row.hidden=Boolean((filter.value&&row.dataset.group!==filter.value)||(q&&!row.textContent.toLocaleLowerCase('it').includes(q)));if(!row.hidden)count++;}editionCount.textContent=count+' / '+prints.length+' stampe';empty.hidden=count!==0||!desktopTools();clearSearch.hidden=!editionSearch.value;if(desktopTools()){localStorage.setItem('duello-edition-query',editionSearch.value);localStorage.setItem('duello-edition-rarity',filter.value);}list.scrollTop=0;};filter.addEventListener('change',updatePrints);editionSearch.addEventListener('input',updatePrints);updatePrints();
+  const compare=control("Confronta", "secondary edition-compare", () => openComparison(card));compare.replaceChildren(icon('layers'),item('span','','Confronta'));compare.disabled=card.editions.length<2;
+  if(desktopTools()){content.classList.add('edition-inspector');const top=item('div','edition-inspector-top');const title=item('div','edition-card-heading');title.append(item('strong','',card.name),item('span','edition-total',String(prints.length)+' stampe'));const current=item('div','edition-current');current.append(item('span','edition-current-label','STAMPA ATTIVA'),item('strong','',active?active.name:'Riferimento'),item('span','',active?[active.code,active.set].filter(Boolean).join(' · '):'Immagine originale del catalogo'));const finish=item('details','edition-finish-fold');const summary=item('summary','edition-finish-summary');summary.append(icon('layers'),item('span','','Testo e finitura'));finish.append(summary,fontSettings,foilSettings);if(finishDescription)finish.append(finishDescription);const commands=item('div','edition-commands');commands.append(reference,compare);const searchLine=item('div','edition-filter-line');label.firstChild?.nodeType===3&&label.firstChild.remove();filter.setAttribute('aria-label','Filtra per rarità');searchLine.append(toolbar,label);const toolsLine=item('div','edition-tools-line');toolsLine.append(commands,finish);top.append(title,current,searchLine,toolsLine);content.append(top,list);}else{content.append(fontSettings,foilSettings);if(finishDescription)content.append(finishDescription);content.append(reference,compare,label,list);}
+  openBrowseTool("editions","Edizioni e rarità",content,"layers");
+  const tool=document.getElementById("browse-tool-editions");if(tool)tool.dataset.cardId=card.id;
+}
+
+function galleryMatch(code, rarityCode) {
+  return code.trim().toUpperCase() + "|" + rarityCode.trim().toUpperCase();
+}
+
+async function fetchPrintImages(card) {
+  const name = card.englishName || card.name;
+  const url = new URL("https://yugipedia.com/api.php");
+  url.search = new URLSearchParams({
+    action: "parse", page: "Card Gallery:" + name, prop: "text",
+    format: "json", formatversion: "2", origin: "*"
+  });
+  const result = new Map();
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(7200) });
+    if (!response.ok) return result;
+    const html = (await response.json()).parse?.text || "";
+    for (const [tag] of html.matchAll(/<img\b[^>]*>/gi)) {
+      const alt = tag.match(/\balt="([^"]*)"/i)?.[1];
+      const codeAndRarity = alt?.match(/^([A-Z0-9][A-Z0-9-]+)\s+\(([A-Z0-9]+)\)/i);
+      const source = tag.match(/\bsrc="([^"]+)"/i)?.[1];
+      if (!codeAndRarity || !source) continue;
+      const image = new URL(source, "https://img.yugipedia.com");
+      if (image.protocol !== "https:" || image.hostname !== "img.yugipedia.com") continue;
+      if (image.pathname.startsWith("/thumb/")) {
+        image.pathname = image.pathname.replace(/^\/thumb/, "").split("/").slice(0, -1).join("/");
+      }
+      if (!/\.(png|jpe?g|webp)$/i.test(image.pathname)) continue;
+      const key = galleryMatch(codeAndRarity[1], codeAndRarity[2]);
+      if (!result.has(key)) result.set(key, image.href);
+    }
+  } catch { /* The reference image stays available if the gallery is unavailable. */ }
+  return result;
+}
+
+function printImages(card) {
+  if (!printImageCache.has(card.id)) {
+    if (printImageCache.size >= 24) printImageCache.delete(printImageCache.keys().next().value);
+    printImageCache.set(card.id, fetchPrintImages(card));
+  }
+  return printImageCache.get(card.id);
+}
+
+function comparisonPanel(card, name, initial) {
+  const panel = item("section", "compare-panel");
+  const label = item("label", "", name);
+  const control = item("select");
+  for (const edition of card.editions) {
+    const option = item("option", "", edition.code + " · " + edition.name);
+    option.value = edition.key;
+    control.append(option);
+  }
+  label.append(control);
+  const visual = item("div", "compare-image");
+  const figure = item("figure", "card");
+  figure.dataset.frame = card.frame;
+  figure.dataset.pendulum = String(card.pendulum);
+  if (card.print) figure.style.setProperty("--face-image", "url(" + JSON.stringify(card.print) + ")");
+  const image = item("img", "card-print");
+  image.alt = card.name;
+  image.draggable = false;
+  image.decoding = "async";
+  const foil = item("span", "foil");
+  foil.setAttribute("aria-hidden", "true");
+  foil.append(item("span", "foil-frame"), item("span", "foil-art"), item("span", "foil-box-rim"), item("span", "foil-marks"));
+  figure.append(image, foil);
+  visual.append(figure);
+  const status = item("p", "compare-status");
+  status.setAttribute("role", "status");
+  const rarity = item("strong", "compare-rarity rarity-name");
+  const info = item("p", "compare-meta");
+  panel.append(label, visual, rarity, status, info);
+  let generation = 0;
+
+  async function render() {
+    const edition = card.editions.find(entry => entry.key === control.value);
+    const ticket = ++generation;
+    figure.dataset.edition = edition.key;
+    if (card.print) image.src = card.print;
+    const finish = applyFinish(figure, card, edition);
+    rarity.textContent = edition.name;
+    rarity.dataset.rarity = edition.group;
+    info.textContent = [edition.set, formatDate(edition.date), finish?.message].filter(Boolean).join(" · ");
+    status.textContent = "Ricerca della scansione della stampa…";
+    const photos = await printImages(card);
+    if (ticket !== generation || !panel.isConnected) return;
+    const source = photos.get(galleryMatch(edition.code, edition.rarityCode));
+    if (source) {
+      const candidate = new Image();
+      candidate.src = source;
+      try {
+        await candidate.decode();
+        if (ticket !== generation || !panel.isConnected) return;
+        image.src = source;
+        applyFinish(figure, card, null);
+        status.textContent = "Immagine della stampa · Yugipedia";
+        return;
+      } catch { /* Keep the reference image. */ }
+    }
+    if (ticket === generation && panel.isConnected) status.textContent = "Immagine di riferimento · scansione specifica non trovata";
+  }
+
+  control.value = initial.key;
+  control.addEventListener("change", render);
+  return { panel, render };
+}
+
+function openComparison(card) {
+  if (!card || card.editions.length < 2) return;
+  if (inspection.open) {
+    inspection.close();
+    finishInspection();
+  }
+  const first = selectedEdition(card) || card.editions[0];
+  const second = card.editions.find(edition => edition.key !== first.key && edition.group !== first.group) ||
+    card.editions.find(edition => edition.key !== first.key);
+  const left = comparisonPanel(card, "Prima edizione", first);
+  const right = comparisonPanel(card, "Seconda edizione", second);
+  const content = item("div");
+  content.append(item("p", "edition-source", card.name));
+  const grid = item("div", "compare-view");
+  grid.append(left.panel, right.panel);
+  content.append(grid);
+  openDialog("Confronta edizioni", content);
+  dialog.classList.add("compare-dialog");
+  left.render();
+  right.render();
+}
+
+function readCollections() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(collectionKey));
+    if (Array.isArray(saved)) {
+      return saved.filter(group => group && typeof group.id === "string" &&
+        typeof group.name === "string" && Array.isArray(group.cards));
+    }
+  } catch {
+    // The catalog stays usable when browser storage is unavailable or invalid.
+  }
+  return [{ id: "default", name: "Le mie carte", cards: [] }];
+}
+
+function announce(message) {
+  const toast = select("#toast");
+  clearTimeout(toastTimer);
+  toast.textContent = message;
+  toast.hidden = false;
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 2800);
+}
+
+function updateCollections(next, message) {
+  try {
+    localStorage.setItem(collectionKey, JSON.stringify(next));
+  } catch {
+    announce("La modifica vale per questa sessione. Il browser non può salvarla.");
+    collections = next;
+    renderCollections();
+    updateBookmark();
+    return;
+  }
+  collections = next;
+  renderCollections();
+  updateBookmark();
+  if (message) announce(message);
+}
+
+function readFaceLanguage() {
+  try {
+    if (localStorage.getItem(languageKey) === "original") return "original";
+  } catch {
+    // The default still works without browser storage.
+  }
+  return "it";
+}
+
+function setFaceLanguage(language) {
+  faceLanguage = language;
+  document.body.dataset.faceLanguage = language;
+  const button = select("#face-language");
+  const translated = language === "it";
+  button.textContent = translated ? "IT" : "Orig.";
+  button.setAttribute("aria-pressed", String(translated));
+  button.setAttribute("aria-label", translated ? "Mostra il fronte originale" : "Mostra il testo italiano");
+  if (translated) {
+    const card = slot.querySelector(".card");
+    if (card) fitFaceGeometry(card);
+    document.querySelectorAll(".stack-preview").forEach(fitFaceGeometry);
+  }
+  try { localStorage.setItem(languageKey, language); } catch { /* The current setting still applies. */ }
+  updatePrintNote();
+}
+
+function makeCard(card) {
+  const node = select("#card-template").content.firstElementChild.cloneNode(true);
+  const image = node.querySelector("img");
+  const translated = node.querySelector(".face-text");
+  const fallback = node.querySelector(".print-fallback");
+  const source = card.print;
+  node.dataset.frame = card.frame;
+  node.dataset.pendulum = String(card.pendulum);
+  image.alt = "Fronte di " + card.name;
+  image.decoding = "async";
+  const titleClip = item("span", "face-title-clip");
+  titleClip.append(item("span", "face-title-wordmark", card.name));
+  const measure = item("span", "face-title-measure", card.name);
+  measure.setAttribute("aria-hidden", "true");
+  const title = node.querySelector(".face-name");
+  title.append(titleClip, measure);
+  const pendulumField = node.querySelector(".face-pendulum");
+  const descriptionField = node.querySelector(".face-description");
+  setupCopy(pendulumField, card.pendulumText, "Effetto Pendulum");
+  setupCopy(descriptionField, card.effectText, "Descrizione");
+
+  fallback.textContent = card.name + " · Immagine della carta non disponibile";
+  if (!source) {
+    image.hidden = true;
+    fallback.hidden = false;
+    return node;
+  }
+  node.style.setProperty("--face-image", "url(" + JSON.stringify(source) + ")");
+  image.addEventListener("load", () => {
+    translated.hidden = false;
+    fitFaceGeometry(node);
+    fitTitle(title);
+    fitDescription(pendulumField.parentElement);
+    fitDescription(descriptionField.parentElement);
+  }, { once: true });
+  image.addEventListener("error", () => {
+    image.hidden = true;
+    translated.hidden = true;
+    fallback.hidden = false;
+    if (slot.contains(node)) updatePrintNote();
+  }, { once: true });
+  image.src = source;
+  return node;
+}
+
+function fitFaceGeometry(card) {
+  const image = card.querySelector("img");
+  if (!image.naturalWidth || !card.clientWidth || !card.clientHeight) return;
+  const ratio = image.naturalWidth / image.naturalHeight;
+  const width = Math.min(card.clientWidth, card.clientHeight * ratio);
+  const height = Math.min(card.clientHeight, card.clientWidth / ratio);
+  card.style.setProperty("--face-width", width + "px");
+  card.style.setProperty("--face-height", height + "px");
+  card.querySelectorAll(".face-box").forEach(fitDescription);
+  fitTitle(card.querySelector(".face-name"));
+}
+
+function padding(style, axis) {
+  const edges = axis === "inline" ? [style.paddingLeft, style.paddingRight] : [style.paddingTop, style.paddingBottom];
+  return edges.reduce((total, edge) => total + (parseFloat(edge) || 0), 0);
+}
+
+function fitLargest(low, high, apply, fits) {
+  apply(high);
+  if (fits()) return;
+  for (let i = 0; i < 7; i++) {
+    const mid = (low + high) / 2;
+    apply(mid);
+    if (fits()) low = mid;
+    else high = mid;
+  }
+  apply(low);
+}
+
+function fitTitle(field) {
+  const name = field?.querySelector(".face-title-wordmark");
+  const clip = field?.querySelector(".face-title-clip");
+  const naturalWidth = field?.querySelector(".face-title-measure")?.offsetWidth;
+  if (!name || !clip.clientWidth || !field.clientHeight || !naturalWidth) return;
+  const style = getComputedStyle(clip);
+  const width = Math.floor(clip.clientWidth - padding(style, "inline"));
+  const height = Math.floor(field.clientHeight - padding(style, "block"));
+  const last = titleLayouts.get(field);
+  if (last?.width === width && last.height === height && last.naturalWidth === naturalWidth) return;
+  titleLayouts.set(field, { width, height, naturalWidth });
+
+  delete field.dataset.twoLines;
+  name.style.setProperty("--title-size", Math.min(1, Math.max(0, width - 1) / naturalWidth));
+  const actual = name.offsetWidth;
+  if (actual > width - 1 && actual > 0) {
+    const scale = Number(name.style.getPropertyValue("--title-size"));
+    name.style.setProperty("--title-size", scale * Math.max(0, width - 1) / actual);
+  }
+}
+
+function setupCopy(field, source, label) {
+  const content = item("span", "face-copy-content", source);
+  field.append(content);
+  copyLayouts.set(field, { content, label, source: source.trim(), page: 0, pages: [] });
+  field.parentElement.hidden = !source.trim();
+  let scrollDrag=null;
+  field.addEventListener('pointerdown',event=>{if(!field.classList.contains('copy-scrollable')||field.scrollHeight<=field.clientHeight)return;event.stopPropagation();scrollDrag={id:event.pointerId,y:event.clientY,top:field.scrollTop};field.setPointerCapture(event.pointerId);});
+  field.addEventListener('pointermove',event=>{if(scrollDrag?.id!==event.pointerId)return;event.stopPropagation();field.scrollTop=scrollDrag.top-(event.clientY-scrollDrag.y);});
+  for(const type of ['pointerup','pointercancel'])field.addEventListener(type,event=>{if(scrollDrag?.id===event.pointerId){event.stopPropagation();scrollDrag=null;}});
+  field.addEventListener('wheel',event=>{if(!field.classList.contains('copy-scrollable')||field.scrollHeight<=field.clientHeight||event.ctrlKey||event.metaKey)return;event.stopPropagation();event.preventDefault();field.scrollTop+=event.deltaY;},{passive:false});
+  field.addEventListener("keydown", event => {
+    if ((event.key === "Enter" || event.key === " ") && turnPage(field)) event.preventDefault();
+  });
+  field.addEventListener("click", event => {
+    if (event.detail === 0) turnPage(field);
+  });
+}
+
+function updateCopy(field, source) {
+  const state = copyLayouts.get(field);
+  const next = source.trim();
+  if (state.source === next) return;
+  Object.assign(state, { source: next, width: 0, page: 0, pages: [] });
+  state.content.textContent = next;
+  field.parentElement.hidden = !next;
+  fitDescription(field.parentElement);
+}
+
+function showCopyPage(field, state) {
+  const page = state.pages[state.page];
+  state.content.textContent = page.text;
+  const paging = state.pages.length > 1;
+  field.dataset.page = String(state.page + 1);
+  field.dataset.totalPages = String(state.pages.length);
+  field.setAttribute("aria-label", paging
+    ? state.label + ", pagina " + (state.page + 1) + " di " + state.pages.length + ". " + page.text
+    : state.label + ". " + page.text);
+  if (paging) {
+    field.tabIndex = 0;
+    field.setAttribute("role", "button");
+    field.title = "Pagina successiva · tocca il testo o premi Invio";
+  } else {
+    field.removeAttribute("tabindex");
+    field.removeAttribute("role");
+    field.removeAttribute("title");
+  }
+}
+
+function paginateCopy(source, fits) {
+  const pages = [];
+  const wordEnds = Array.from(source.matchAll(/\S+\s*/gu), match => match.index + match[0].length);
+  let start = 0;
+  let nextWord = 0;
+  while (start < source.length) {
+    let low = nextWord;
+    let high = wordEnds.length - 1;
+    let last = nextWord - 1;
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      if (fits(source.slice(start, wordEnds[mid]).trim())) {
+        last = mid;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    let end;
+    if (last >= nextWord) {
+      end = wordEnds[last];
+      nextWord = last + 1;
+    } else {
+      // Split a very long unbroken token without splitting a Unicode code point.
+      const word = source.slice(start, wordEnds[nextWord]);
+      let length = 0;
+      for (const point of word) {
+        const candidate = length + point.length;
+        if (length && !fits(word.slice(0, candidate))) break;
+        length = candidate;
+      }
+      end = start + length;
+      if (end === wordEnds[nextWord]) nextWord++;
+    }
+    pages.push({ start, text: source.slice(start, end).trim() });
+    start = end;
+  }
+  return pages;
+}
+
+function fitDescription(box) {
+  const field = box.firstElementChild;
+  const state = copyLayouts.get(field);
+  const width = field.clientWidth;
+  const height = field.clientHeight;
+  if (!state?.source || !width || !height || (state.width === width && state.height === height)) return;
+
+  state.width = width;
+  state.height = height;
+  field.style.removeProperty('--copy-fit');
+  field.style.removeProperty('--copy-leading');
+  field.style.removeProperty('--copy-spacing');
+  const style=getComputedStyle(field);
+  const textHeight=Math.floor(height-padding(style,'block'));
+  const textWidth=Math.floor(width-padding(style,'inline'));
+  state.content.textContent=state.source;
+  const fits=()=>state.content.scrollHeight<=textHeight && state.content.scrollWidth<=textWidth+1;
+  if(!fits()){
+    field.style.setProperty('--copy-leading','1.04');
+    field.style.setProperty('--copy-spacing','-.012em');
+    let minimum=.25;
+    field.style.setProperty('--copy-fit',minimum);
+    while(!fits()&&minimum>.015){minimum/=2;field.style.setProperty('--copy-fit',minimum);}
+    fitLargest(minimum,1,scale=>field.style.setProperty('--copy-fit',scale),fits);
+  }
+  const zoom=Math.max(100,Math.min(200,Number(localStorage.getItem('duello-copy-zoom'))||100));
+  const base=Number(field.style.getPropertyValue('--copy-fit')||1);
+  field.style.setProperty('--copy-fit',base*zoom/100);
+  field.classList.toggle('copy-scrollable',zoom>100);
+  field.scrollTop=0;
+  state.pages=[{start:0,text:state.source}];
+  state.page=0;
+  showCopyPage(field, state);
+}
+
+
+function observeFace() {
+  faceObserver.disconnect();
+  document.querySelectorAll(":is(.stage, .inspect-plane) :is(.card, .face-name, .face-title-measure, .face-box)")
+    .forEach(element => faceObserver.observe(element));
+}
+
+function updatePrintNote() {
+  const image = slot.querySelector("img");
+  const note = select("#print-note");
+  if (!image || image.hidden || faceLanguage === "original") {
+    note.textContent = !image ? "" : image.hidden ? "Immagine assente" : "Fronte originale";
+    return;
+  }
+  const paged = [...slot.querySelectorAll(".face-copy")].filter(field => Number(field.dataset.totalPages) > 1);
+  const value = paged.length === 0 ? "Italiano sul fronte"
+    : paged.length === 1 ? "Pagina " + paged[0].dataset.page + "/" + paged[0].dataset.totalPages + " · tocca il testo"
+    : paged.map(field => (field.classList.contains("face-pendulum") ? "Pendulum " : "Effetto ") +
+      field.dataset.page + "/" + field.dataset.totalPages).join(" · ");
+  if (note.textContent !== value) note.textContent = value;
+}
+
+function turnPage(field) {
+  const state = copyLayouts.get(field);
+  if (!state || state.pages.length < 2) return false;
+  state.page = (state.page + 1) % state.pages.length;
+  showCopyPage(field, state);
+  updatePrintNote();
+  return true;
+}
+
+function loadPendulumText(card, node) {
+  clearTimeout(pendulumTimer);
+  return; // Static hosting: use catalogue Pendulum text.
+  pendulumTimer = setTimeout(async () => {
+    if (view !== "browse" || (!slot.contains(node) && !inspectPlane.contains(node))) return;
+    if (!pendingPendulum.has(card.id)) {
+      const request = fetch("/api/pendulum?id=" + card.id, { signal: AbortSignal.timeout(10000) })
+        .then(response => response.ok ? response.json() : null)
+        .catch(() => null)
+        .finally(() => pendingPendulum.delete(card.id));
+      pendingPendulum.set(card.id, request);
+    }
+    const translated = await pendingPendulum.get(card.id);
+    if (!translated || typeof translated.pendulum !== "string" || typeof translated.effect !== "string") return;
+    card.officialPendulum = true;
+    card.pendulumText = translated.pendulum;
+    card.effectText = translated.effect || card.effectText;
+    card.description = [card.pendulumText && "Effetto Pendulum\n" + card.pendulumText,
+      card.effectText && "Testo del mostro\n" + card.effectText].filter(Boolean).join("\n\n");
+    if (slot.contains(node) || inspectPlane.contains(node)) {
+      updateCopy(node.querySelector(".face-pendulum"), card.pendulumText);
+      updateCopy(node.querySelector(".face-description"), card.effectText);
+      updatePrintNote();
+    }
+    if (dialog.open && dialog.dataset.cardId === card.id) {
+      select(".dialog-description").textContent = card.description;
+      select(".description-credit").textContent = descriptionCredit(card);
+    }
+  }, 300);
+}
+
+
+let expansionPosition=0, expansionGrid=true, expansionIndex;
+let expansionResume={tracks:{}};try{expansionResume=JSON.parse(localStorage.getItem('duello-expansion-resume')||'null')||expansionResume;}catch{}let expansionRestore=true;function saveExpansionResume(){try{localStorage.setItem('duello-expansion-resume',JSON.stringify(expansionResume));}catch{}}
+function expansionType(s){const n=s.name.toLowerCase();if(/^duel terminal(?: |$)/.test(n))return 'terminal';if(/sweepstakes|theater distribution|duelist league demo/.test(n))return 'promo';if(/advent calendar/.test(n))return 'box';if(/: (advance|super) edition$/.test(n))return 'special';if(['battle of chaos','magic ruler',"magician's force",'pharaonic guardian'].includes(n))return 'booster';if(['duel overload','ghosts from the past'].includes(n))return 'box';if(['magnificent maestros','magnificent monsters'].includes(n))return 'box';if(/sneak peek|participation|prize|promotional|promo|tournament|championship|collaboration|jump|magazine|video game|lost art|ots tournament|demo deck/.test(n))return 'promo';if(/mega pack|mega-pack/.test(n))return 'megapack';if(/\btins?\b/.test(n))return 'tin';if(/special edition|deluxe edition|blister/.test(n))return 'special';if(/structure deck/.test(n))return 'structure';if(/starter deck|starter set/.test(n))return 'starter';if(/\bdecks?\b/.test(n))return 'deck';if(/rarity collection|battles of legend|duelist pack|battle pack|booster pack|dark revelation|dark beginning|hidden arsenal|legendary duelist|premium pack|gold series|maximum gold/.test(n))return 'booster';if(/collection|\bbox\b|ultimate kaiba set|gift set|anniversary edition/.test(n))return 'box';if(/\bpack\b|\bpack [0-9]/.test(n))return 'pack';const evidence=window.expansionProductEvidence?.[s.name];if(evidence?.type==='booster')return 'booster';if(evidence?.type==='box')return 'box';if(evidence?.type==='tin')return 'tin';if(evidence?.type==='deck')return 'deck';return 'other';}
+const expansionTypeLabels={terminal:'Duel Terminal / arcade',booster:'Bustina / espansione booster',pack:'Pack speciale',megapack:'Mega Pack',tin:'Tin metallica',structure:'Structure Deck',starter:'Starter Deck / Set',deck:'Mazzo precostruito',box:'Box / cofanetto',special:'Edizione speciale',promo:'Promo / evento',other:'Tipo da verificare'};
+
+function renderExpansions(){
+ const host=select('#expansion-gallery'); if(!catalog){host.textContent='Caricamento del catalogo…';return;}
+ if(!expansionIndex){expansionIndex=new Map();for(const c of catalog.cards)for(const name of new Set(c.editions.map(e=>e.set))){if(!expansionIndex.has(name))expansionIndex.set(name,[]);expansionIndex.get(name).push(c);}}
+ const restoring=expansionRestore;expansionRestore=false;if(restoring){for(const [id,value] of Object.entries(expansionResume.filters||{})){const el=document.getElementById(id);if(el)el.value=value;}expansionGrid=true;select('#expansion-mode').textContent=expansionGrid?'Vista sfoglia':'Vista griglia';}const q=select('#expansion-query').value.toLowerCase();const order=select('#expansion-order').value;
+ const family=select('#expansion-family').value;const era=select('#expansion-era').value;
+ const imageMode=select("#expansion-images").value;const documented=s=>Boolean(s.image||window.expansionItalian?.[s.name]?.image||window.expansionProductEvidence?.[s.name]?.image);const sets=catalog.expansions.filter(s=>(imageMode==="all"||(imageMode==="missing"?!documented(s):documented(s)))&&(s.name+' '+s.code).toLowerCase().includes(q)&&(!family||expansionType(s)===family)&&(!era||(s.date&&Number(s.date.slice(0,4))>=Number(era)&&Number(s.date.slice(0,4))<Number(era)+5))).sort((a,b)=>order==='name'?a.name.localeCompare(b.name):order==='old'?(a.date||'9999').localeCompare(b.date||'9999'):(b.date||'0000').localeCompare(a.date||'0000'));
+ if(restoring&&expansionResume.code){const found=sets.findIndex(s=>s.code===expansionResume.code);if(found>=0)expansionPosition=found;}expansionPosition=Math.max(0,Math.min(expansionPosition,sets.length-1));expansionResume.grid=expansionGrid;expansionResume.code=sets[expansionPosition]?.code;expansionResume.filters=Object.fromEntries(['expansion-query','expansion-order','expansion-family','expansion-era','expansion-images'].map(id=>[id,document.getElementById(id).value]));saveExpansionResume();host.replaceChildren();host.dataset.mode=expansionGrid?'grid':'single';if(!sets.length){host.textContent='Nessuna espansione trovata';return;}
+ const make=s=>{const cards=expansionIndex.get(s.name)||[];const b=item('button','expansion-cover');b.type='button';b.dataset.productType=expansionType(s);const img=item('img');img.alt='Confezione '+s.name;img.loading='lazy';const fallback=item('span','expansion-placeholder','Immagine della confezione non disponibile');const source=item('small','pack-source','');fallback.hidden=true;const italian=window.expansionItalian?.[s.name];const evidence=window.expansionProductEvidence?.[s.name];const candidates=[[italian?.image,'Yugipedia · Italiano'],[evidence?.image,'Yugipedia · '+(evidence?.language==='it'?'Italiano':'Inglese')],[s.image,'YGOPRODeck · lingua non verificata'],[s.code?'https://images.ygoprodeck.com/images/sets/'+encodeURIComponent(s.code)+'.jpg':null,'YGOPRODeck · lingua non verificata']].filter((v,i,a)=>v[0]&&a.findIndex(x=>x[0]===v[0])===i);let candidate=0;function tryImage(){if(candidate>=candidates.length){img.hidden=true;fallback.hidden=false;source.textContent='Confezione non documentata';return;}const [url,label]=candidates[candidate++];img.onload=()=>{source.textContent=label;};img.onerror=tryImage;img.src=url;}tryImage();const wrapper=item('span','pack-material');wrapper.append(img,fallback);const shine=item('span','pack-shine');shine.setAttribute('aria-hidden','true');wrapper.append(shine);img.addEventListener('load',()=>{if(!img.dataset.cutoutAttempted&&!expansionGrid){img.dataset.cutoutAttempted='1';preparePackCutout(img);}wrapper.style.setProperty('--pack-ratio',img.naturalWidth/img.naturalHeight);wrapper.classList.add('pack-loaded');const type=expansionType(s);const thickness={booster:2,pack:2,megapack:3,tin:16,box:18,structure:9,starter:9,deck:10,special:6}[type]||1;wrapper.style.setProperty('--product-depth',thickness+'px');const bounds=img.getBoundingClientRect();const ratio=img.naturalWidth/img.naturalHeight;const w=Math.min(bounds.width,bounds.height*ratio),h=Math.min(bounds.height,bounds.width/ratio);wrapper.style.setProperty('--product-inset-x',Math.max(0,(bounds.width-w)/2)+'px');wrapper.style.setProperty('--product-inset-y',Math.max(0,(bounds.height-h)/2)+'px');});b.append(wrapper,source,item('span','expansion-kind',expansionTypeLabels[expansionType(s)]),item('small','product-evidence',window.expansionProductEvidence?.[s.name]?'Formato documentato da immagine Yugipedia: '+window.expansionProductEvidence[s.name].type:'Classificazione indicativa'),item('strong','',italian?.name||s.name),item('small','',[s.code,s.date?.slice(0,4),cards.length+' carte nel catalogo'].filter(Boolean).join(' · ')));b.onclick=()=>{if(b.disabled)return;b.disabled=true;const enter=()=>setDeck(sortedCards(cards,{expansion:s.name,order:'set'}),s.name,0,{pool:catalog.cards,filters:{expansion:s.name,order:'set'}});if(reducedMotion.matches||['promo','terminal','other'].includes(expansionType(s))){enter();return;}b.classList.add('opening-pack');if(navigator.vibrate)navigator.vibrate(12);const photo=wrapper.querySelector('img');if(photo&&!photo.hidden&&photo.naturalWidth&&['booster','pack','megapack'].includes(expansionType(s))){const cap=photo.cloneNode();cap.className='pack-torn-cap';cap.alt='';wrapper.append(cap);wrapper.classList.add('pack-tearing');}else if(photo&&!photo.hidden&&photo.naturalWidth){const type=expansionType(s);if(['tin','box','structure','starter','deck','special'].includes(type)){const lid=photo.cloneNode();lid.className='product-lid';lid.alt='';wrapper.append(lid);wrapper.classList.add('product-opening');}}setTimeout(()=>{if(view==='expansions'&&b.isConnected)enter();},620);};if(!expansionGrid){b.onpointermove=e=>{if(e.pointerType==='touch')return;const r=b.getBoundingClientRect();b.style.setProperty('--pack-light',((e.clientX-r.left)/r.width*100)+'%');b.style.setProperty('--pack-glint',((e.clientX-r.left)/r.width-.5)*140+'%');b.style.setProperty('--pack-x',((e.clientX-r.left)/r.width-.5)*12+'deg');b.style.setProperty('--pack-y',((e.clientY-r.top)/r.height-.5)*-12+'deg');};b.onpointerleave=()=>{b.style.removeProperty('--pack-x');b.style.removeProperty('--pack-y');};}return b;};
+ if(expansionGrid){const summary=item('div','expansion-grid-summary');summary.append(item('span','',sets.length+' prodotti'));const continuous=localStorage.getItem('duello-expansion-layout')==='continuous';const toggle=control(continuous?'Scaffali':'Griglia continua','secondary',()=>{localStorage.setItem('duello-expansion-layout',continuous?'shelves':'continuous');renderExpansions();});summary.append(toggle);host.append(summary);if(continuous){const grid=item('div','expansion-continuous');host.append(grid);const positionKey=JSON.stringify([q,order,family,era,imageMode]);const resume=expansionResume.continuous?.[positionKey]||{};let loaded=0;const more=control('Mostra altri','secondary',append);function append(){const end=Math.min(sets.length,loaded+60);for(;loaded<end;loaded++){const product=sets[loaded],tile=make(product);tile.onclick=()=>{expansionPosition=sets.indexOf(product);expansionGrid=false;select('#expansion-mode').textContent='Vista griglia';renderExpansions();};grid.append(tile)}more.hidden=loaded>=sets.length;}append();while(loaded<Math.min(Number(resume.loaded)||0,sets.length))append();host.append(more);requestAnimationFrame(()=>{if(grid.isConnected)host.scrollTop=Number(resume.top)||0});let pending=false;const remember=()=>{if(!grid.isConnected){host.removeEventListener('scroll',remember);return}if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;if(!grid.isConnected)return;expansionResume.continuous??={};expansionResume.continuous[positionKey]={top:host.scrollTop,loaded};saveExpansionResume()})};host.addEventListener('scroll',remember,{passive:true});const observer=new IntersectionObserver(entries=>{if(!grid.isConnected){observer.disconnect();return}if(entries.some(e=>e.isIntersecting)&&loaded<sets.length)append();if(loaded>=sets.length)observer.disconnect()},{root:host,rootMargin:'500px'});observer.observe(more);return;}const groups=new Map();for(const s of sets){const type=expansionType(s);if(!groups.has(type))groups.set(type,[]);groups.get(type).push(s);}for(const type of ['booster','pack','megapack','tin','box','structure','starter','deck','special','promo','terminal','other']){const products=groups.get(type);if(!products?.length)continue;const section=item('section','product-shelf');const heading=item('div','shelf-heading');heading.append(item('h3','',expansionTypeLabels[type]),item('small','',products.length+' prodotti'),control('Sfoglia','secondary',()=>{select('#expansion-family').value=type;expansionGrid=false;expansionPosition=0;select('#expansion-mode').textContent='Vista griglia';renderExpansions();}));const grid=item('div','expansion-grid shelf-track');grid.tabIndex=0;grid.setAttribute('aria-label',expansionTypeLabels[type]);let loaded=0;const more=control('Mostra altri','secondary shelf-more',()=>appendBatch());function appendBatch(){const end=Math.min(products.length,loaded+24);for(;loaded<end;loaded++){const product=products[loaded],tile=make(product);tile.onclick=()=>{expansionPosition=sets.indexOf(product);expansionGrid=false;select('#expansion-mode').textContent='Vista griglia';renderExpansions();};grid.append(tile);}more.hidden=loaded>=products.length;more.textContent='Mostra altri · '+loaded+'/'+products.length;}appendBatch();const shelfKey=JSON.stringify([type,q,order,family,era,imageMode]);const saved=expansionResume.tracks?.[shelfKey];if(saved){while(loaded<Math.min(saved.loaded,products.length))appendBatch();requestAnimationFrame(()=>{grid.scrollLeft=saved.left;});}grid.addEventListener('scroll',()=>{expansionResume.tracks??={};expansionResume.tracks[shelfKey]={left:grid.scrollLeft,loaded};saveExpansionResume();if(loaded<products.length&&grid.scrollWidth-grid.clientWidth-grid.scrollLeft<160)appendBatch();},{passive:true});section.append(heading,grid,more);host.append(section);}}else{const stage=item('div','expansion-stage');const step=n=>{expansionPosition=(expansionPosition+n+sets.length)%sets.length;renderExpansions();};const left=control('‹','secondary',()=>step(-1)),right=control('›','secondary',()=>step(1));const peek=(n)=>{const s=sets[(expansionPosition+n+sets.length)%sets.length];const im=item('img','pack-peek');im.alt='';if(s.image)im.src=s.image;else if(s.code)im.src='https://images.ygoprodeck.com/images/sets/'+encodeURIComponent(s.code)+'.jpg';else im.hidden=true;im.onerror=()=>im.hidden=true;return im;};if(sets.length>1){left.prepend(peek(-1));right.prepend(peek(1));}const pile=item('div','expansion-pile');for(let i=3;i>=1;i--){if(sets.length<=i)continue;const layer=item('div','pack-layer');layer.style.setProperty('--depth',i);const next=sets[(expansionPosition+i)%sets.length];const im=item('img');im.alt='';im.src=window.expansionItalian?.[next.name]?.image||next.image||'https://images.ygoprodeck.com/images/sets/'+encodeURIComponent(next.code)+'.jpg';im.onerror=()=>im.hidden=true;layer.append(im);pile.append(layer);}pile.append(make(sets[expansionPosition]));stage.append(left,pile,right);let gesture,raf=0,dx=0,dy=0;const pack=stage.querySelector('.expansion-cover');stage.onpointerdown=e=>{if(!e.isPrimary||!pack.contains(e.target))return;pack.style.transition='none';gesture={x:e.clientX,y:e.clientY,id:e.pointerId,t:performance.now()};};stage.onpointermove=e=>{if(!gesture||e.pointerId!==gesture.id)return;dx=e.clientX-gesture.x;dy=e.clientY-gesture.y;if(!gesture.axis&&Math.max(Math.abs(dx),Math.abs(dy))>12)gesture.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';if(gesture.axis){if(!stage.hasPointerCapture(e.pointerId))stage.setPointerCapture(e.pointerId);if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(gesture?.axis==='y'){pack.style.setProperty('--opening-progress',Math.min(1,Math.max(0,-dy/100)));pack.classList.add('opening-gesture');}else pack.style.transform=`translate3d(${dx*.8}px,0,0) rotate(${dx*.035}deg)`;});}};const finish=e=>{if(!gesture)return;const delta=e.clientX-gesture.x;const speed=Math.abs(delta)/Math.max(1,performance.now()-gesture.t);const axis=gesture.axis;const vertical=e.clientY-gesture.y;gesture=null;if(raf){cancelAnimationFrame(raf);raf=0;}pack.classList.remove('opening-gesture');pack.style.removeProperty('--opening-progress');if(axis==='y'){pack.style.transition='';if(e.type==='pointerup'&&vertical < -65&&!['promo','terminal','other'].includes(pack.dataset.productType)){pack.click();}return;}if(e.type==='pointerup'&&(Math.abs(delta)>45||(Math.abs(delta)>22&&speed>.55))&&stage.hasPointerCapture(e.pointerId)){pack.disabled=true;if(navigator.vibrate)navigator.vibrate(8);const duration=Math.max(100,Math.min(230,220-speed*70));pack.style.transition=`transform ${duration}ms cubic-bezier(.15,.65,.3,1),opacity ${duration}ms`;pack.style.transform=`translate3d(${Math.sign(delta)*stage.clientWidth}px,0,0) rotate(${Math.sign(delta)*18}deg)`;pack.style.opacity='0';setTimeout(()=>{if(stage.isConnected)step(delta<0?1:-1);},reducedMotion.matches?0:duration);}else{pack.style.transition='transform .24s cubic-bezier(.2,1.5,.5,1)';pack.style.transform='';setTimeout(()=>{if(pack.isConnected)pack.style.transition='';},250);}};stage.onpointerup=finish;stage.onpointercancel=finish;const inspect=control('Osserva confezione','secondary',()=>{const original=stage.querySelector('.pack-material img');if(!original||original.hidden||!original.naturalWidth)return;const d=item('dialog','pack-inspection');const close=control('Chiudi','secondary',()=>d.close());const im=item('img');im.src=original.currentSrc||original.src;im.alt=original.alt;const zoom=item('input');zoom.type='range';zoom.min='1';zoom.max='3';zoom.step='.1';zoom.value='1';zoom.setAttribute('aria-label','Ingrandimento confezione');const viewport=item('div','pack-inspection-viewport');viewport.append(im);const scale=(v,cx=viewport.clientWidth/2,cy=viewport.clientHeight/2)=>{const old=Number(zoom.value);v=Math.max(1,Math.min(3,v));const x=(viewport.scrollLeft+cx)/old,y=(viewport.scrollTop+cy)/old;zoom.value=String(v);im.style.width=v*100+'%';im.style.maxWidth='none';viewport.scrollLeft=x*v-cx;viewport.scrollTop=y*v-cy;};zoom.oninput=()=>{im.style.width=Number(zoom.value)*100+'%';im.style.maxWidth='none';};let pinch=null,lastTap=0;viewport.addEventListener('touchstart',e=>{if(e.touches.length===2){const [a,b]=e.touches;pinch={distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),zoom:Number(zoom.value)};e.preventDefault();}},{passive:false});viewport.addEventListener('touchmove',e=>{if(pinch&&e.touches.length===2){const [a,b]=e.touches,r=viewport.getBoundingClientRect();scale(pinch.zoom*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/Math.max(1,pinch.distance),(a.clientX+b.clientX)/2-r.left,(a.clientY+b.clientY)/2-r.top);e.preventDefault();}},{passive:false});viewport.addEventListener('touchend',e=>{if(pinch){if(!e.touches.length)pinch=null;return;}if(e.touches.length)return;const now=performance.now();if(now-lastTap<280){scale(Number(zoom.value)>1?1:2);lastTap=0;}else lastTap=now;});viewport.addEventListener('touchcancel',()=>{pinch=null;});viewport.ondblclick=e=>{if(e.sourceCapabilities?.firesTouchEvents)return;const r=viewport.getBoundingClientRect();scale(Number(zoom.value)>1?1:2,e.clientX-r.left,e.clientY-r.top);};d.append(close,viewport,zoom);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();});const counter=item('p','expansion-count',`${expansionPosition+1} / ${sets.length}`);const status=item('span','pack-tilt-status');const tilt=control(tiltEnabled?'Inclinazione attiva':'Inclina telefono','secondary',async()=>{if(tiltEnabled){stopTilt();tilt.lastChild.textContent='Tilt';status.textContent='';}else{await startTilt(status);tilt.lastChild.textContent=tiltEnabled?'Tilt attivo':'Tilt';}});const currentSet=sets[expansionPosition];const cost=control('Completamento e prezzi','secondary',()=>showExpansionCost(currentSet));const actions=item('div','expansion-actions');const tools=item('div','expansion-action-row');const collect=control('Colleziona','secondary',()=>editPhysicalProduct(currentSet)),download=control('Offline','secondary',()=>showProfile(currentSet.name));const decorate=(b,icon,label)=>{b.setAttribute('aria-label',label);b.title=label;const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS(svg.namespaceURI,'use');use.setAttribute('href','#'+icon);svg.append(use);b.prepend(svg);};inspect.textContent='Osserva';cost.textContent='Prezzi';tilt.textContent=tiltEnabled?'Tilt attivo':'Tilt';decorate(inspect,'zoom-in','Osserva confezione');decorate(cost,'info','Completamento e prezzi');decorate(collect,'bookmark','Colleziona prodotto');decorate(download,'download-icon','Scarica offline');decorate(tilt,'tilt-icon','Inclina telefono');const open=control('Apri catalogo','secondary expansion-primary',()=>pack.click());decorate(open,'cards','Apri catalogo espansione');const more=control('Info','secondary',()=>openDialog(currentSet.name,expansionProductInfo(currentSet)));decorate(more,'info','Informazioni sul prodotto');const position=item('div','expansion-position');const progress=item('progress');progress.max=sets.length;progress.value=expansionPosition+1;progress.setAttribute('aria-label','Posizione nel catalogo');position.append(counter,progress);left.setAttribute('aria-label','Espansione precedente');right.setAttribute('aria-label','Espansione successiva');tools.append(inspect,cost,collect,download,tilt,more);actions.append(position,open,tools,status);host.append(stage,actions);const coverage=item('small','market-source','Controllo disponibilità offline…');actions.append(coverage);if(window.caches)caches.open('duello-yugioh-offline-snapshot-v1').then(c=>c.keys()).then(keys=>{const saved=new Set(keys.map(k=>k.url));const cards=expansionIndex.get(currentSet.name)||[];const count=cards.filter(c=>c.print&&saved.has(c.print)).length;coverage.textContent=`Offline: ${count}/${cards.length} immagini complete (${cards.length?Math.round(count/cards.length*100):0}%)`}).catch(()=>{coverage.textContent='Disponibilità offline non verificabile'});}
+}
+select('#expansion-query').addEventListener('input',()=>{expansionPosition=0;renderExpansions();});
+select('#expansion-era').addEventListener('change',()=>{expansionPosition=0;renderExpansions();});
+select('#expansion-family').addEventListener('change',()=>{expansionPosition=0;renderExpansions();});
+select('#expansion-order').addEventListener('change',()=>{expansionPosition=0;renderExpansions();});
+select('#expansion-mode').onclick=()=>{expansionGrid=!expansionGrid;select('#expansion-mode').textContent=expansionGrid?'Vista sfoglia':'Vista griglia';renderExpansions();};
+
+function showView(next) {
+  if(next!=='browse')select('#binder-return')?.remove();
+  const changed = view !== next;
+  if(changed&&view==="search"){try{localStorage.setItem("duello-search-position",JSON.stringify({y:window.scrollY,q:query.value,type,rarity:rarityFilter,limit:resultLimit}));}catch{}}
+  if (next !== "browse" && focusMode) setFocus(false);
+  view = next;
+  if (changed) tiltOrigin = undefined;
+  for (const section of views) section.hidden = section.id !== next;
+  for (const tab of keyboardNav) {
+    if (tab.dataset.view === next) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  }
+  select("#fullscreen").hidden = next !== "browse";
+  select("#face-language").hidden = next !== "browse";
+  select("#inspect-card").hidden = next !== "browse";
+  select("#favorite-card").hidden = next !== "browse";
+  if (changed) window.scrollTo(0, 0);
+  if (next === "expansions") renderExpansions();
+  if (next === "search") {let saved;try{saved=JSON.parse(localStorage.getItem("duello-search-position")||"null");}catch{}const restore=changed&&saved&&saved.q===query.value&&saved.type===type&&saved.rarity===rarityFilter;if(restore)resultLimit=Math.max(resultLimit,Math.min(catalog?.cards.length||resultLimit,saved.limit||0));renderSearch();if(restore)requestAnimationFrame(()=>{window.scrollTo(0,saved.y||0);paintSearchWindow()});}
+  if (next === "collections") renderCollections();
+}
+
+function setDeck(cards, title, index = 0, options = {}) {
+  deck = cards;
+  position = index;
+  deckTitle = title;
+  deckKind = options.kind || "";
+  deckPool = options.pool || cards;
+  deckPoolTitle = options.poolTitle || title;
+  deckFilters = options.filters || {};
+  deckRarity = options.rarity || deckFilters.rarity || "";
+  deckEditionOverrides = new Map();
+  showView("browse");
+  renderCard();
+}
+
+const browseResumeKey = 'duello-browse-resume';
+function browseResumeIndex(cards){try{const id=localStorage.getItem(browseResumeKey);return Math.max(0,cards.findIndex(c=>String(c.id)===id));}catch{return 0;}}
+function currentCard() { return deck[position]; }
+
+function updateBookmark() {
+  const card = currentCard();
+  const saved = Boolean(card && collections.some(group => copiesOf(group, card) > 0));
+  const save = select("#save");
+  save.setAttribute("aria-pressed", String(saved));
+  save.querySelector("span").textContent = saved ? "Salvata" : "Salva";
+}
+
+const decodedPrints = new Map();
+let preloadGeneration = 0;
+function preloadNearby() {
+  const generation = ++preloadGeneration;
+  const run = async () => {
+    for (const offset of [1,-1,2,-2]) {
+      if (generation !== preloadGeneration) return;
+      const source = deck[position + offset]?.print;
+      if (!source || decodedPrints.has(source)) continue;
+      const image = new Image();
+      image.decoding = 'async'; image.fetchPriority = 'low'; image.src = source;
+      decodedPrints.set(source,image);
+      while (decodedPrints.size > 10) decodedPrints.delete(decodedPrints.keys().next().value);
+      try { await image.decode(); } catch { decodedPrints.delete(source); }
+    }
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(run,{timeout:1000});
+  else setTimeout(run,150);
+}
+function stackImage(card) {
+  const node=makeCard(card);
+  node.classList.add("stack-preview");
+  node.setAttribute("aria-hidden","true");
+  node.inert=true;
+  const image=node.querySelector("img");
+  image.fetchPriority="low";
+  if(image.complete&&image.naturalWidth)requestAnimationFrame(()=>fitFaceGeometry(node));
+  return node;
+}
+
+function renderStack() {
+  for (const arrow of document.querySelectorAll("[data-step]")) {
+    const target = deck[position + Number(arrow.dataset.step)];
+    arrow.disabled = !target;
+    if (arrow.classList.contains("peek") && arrow.dataset.cardId !== String(target?.id ?? '')) {
+      arrow.dataset.cardId = String(target?.id ?? '');
+      arrow.replaceChildren(...(target ? [stackImage(target)] : []));
+    }
+  }
+  const layers = [];
+  const maxDepth = matchMedia('(any-pointer: coarse)').matches ? 3 : 5;
+  for (let depth = maxDepth; depth >= 2; depth--) {
+    for (const side of [-1, 1]) {
+      const card = deck[position + depth * side];
+      if (!card) continue;
+      const layer = item("div", "stack-layer");
+      layer.dataset.side = side < 0 ? "previous" : "next";
+      layer.style.setProperty("--depth", depth - 1);
+      layer.append(stackImage(card));
+      layers.push(layer);
+    }
+  }
+  select("#stack-tail").replaceChildren(...layers);
+  requestAnimationFrame(()=>document.querySelectorAll(".stack-preview").forEach(fitFaceGeometry));
+}
+
+function renderCard(direction = 0, distance = 0) {
+  lastCardTap = undefined;
+  const card = currentCard();
+  if(card && deck === catalog?.browse){try{localStorage.setItem(browseResumeKey,String(card.id));}catch{}}
+  stage.setAttribute("aria-busy", String(requestState === "loading"));
+  select("#random-card").disabled = deck.length < 2;
+  select("#details").disabled = !card;
+  select("#inspect-card").disabled = !card?.print;
+  select("#save").disabled = !card;
+  select("#shelf-name").textContent = deckTitle;
+  select("#shelf-caption").textContent = catalog
+    ? numberFormat.format(deck.length) + (deck.length === 1 ? " carta" : " carte")
+    : "Catalogo italiano";
+  select("#counter").textContent = card
+    ? numberFormat.format(position + 1) + " / " + numberFormat.format(deck.length) : "—";
+
+  renderStack();
+
+  if (!card) {
+    select("#print-note").textContent = "";
+    const error = requestState === "error";
+    const message = error ? "Il catalogo non è raggiungibile."
+      : requestState === "loading" ? "Caricamento del catalogo…"
+        : deckKind === "favorites" ? "Scorri verso l’alto su una carta per aggiungerla ai preferiti." : "Qui non ci sono carte.";
+    const placeholder = item("div", "stage-message", message);
+    if (error) placeholder.append(control("Riprova", "secondary", loadCatalog));
+    slot.replaceChildren(placeholder);
+  } else {
+    const next = makeCard(card);
+    slot.replaceChildren(next);
+    updatePrintNote();
+    loadPendulumText(card, next);
+    if (direction && !reducedMotion.matches) {
+      const entry = (distance ? 12 : 32) * direction;
+      next.animate([
+        { transform: "translate(" + entry + "px, 8px) rotate(" + direction * 3 + "deg) scale(.96)" },
+        { transform: "translate(0, 0) rotate(0) scale(1)" }
+      ], { duration: 260, easing: "cubic-bezier(.16,.76,.26,1)" });
+    }
+  }
+  observeFace();
+  updateBookmark();
+  syncEdition();
+  updateFavorites();
+  preloadNearby();
+  renderMarketStrip();
+}
+
+function step(direction, distance = 0) {
+  const next = position + direction;
+  if (!deck[next]) return false;
+  slot.querySelectorAll('.departing').forEach(node => node.remove());
+  const outgoing = !reducedMotion.matches ? slot.querySelector(".card:not(.departing)") : null;
+  const from = outgoing ? getComputedStyle(outgoing).transform : "none";
+  position = next;
+  renderCard(direction, distance);
+  if (outgoing) {
+    outgoing.getAnimations().forEach(animation => animation.cancel());
+    outgoing.classList.add("departing");
+    outgoing.setAttribute("aria-hidden", "true");
+    outgoing.inert = true;
+    outgoing.style.transform = "";
+    slot.append(outgoing);
+    const offset = -direction * slot.clientWidth * .85;
+    const animation = outgoing.animate([
+      { transform: from, opacity: 1 },
+      { transform: "translate(" + offset + "px, 15px) rotate(" + (-direction * 17) + "deg) scale(.92)", opacity: 0 }
+    ], { duration: 270, easing: "cubic-bezier(.32,.54,.35,1)" });
+    animation.finished.then(() => outgoing.remove(), () => outgoing.remove());
+  }
+  return true;
+}
+
+function shuffleDeck() {
+  if (deckKind !== "deck" || deck.length < 2) return;
+  deck = [...deck];
+  for (let index = deck.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [deck[index], deck[other]] = [deck[other], deck[index]];
+  }
+  position = 0;
+  renderCard();
+  announce("Mazzo mescolato");
+}
+
+function aimLight(event, target = slot) {
+  if (!currentCard()) return;
+  const bounds = target.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) return;
+  queueLight((event.clientX - bounds.left) / bounds.width, (event.clientY - bounds.top) / bounds.height);
+}
+
+function startDrag(event) {
+  if (!event.isPrimary || event.button !== 0 || !currentCard()) return;
+  const node = slot.querySelector(".card:not(.departing)");
+  node.getAnimations().forEach(animation => animation.cancel());
+  drag = {
+    id: event.pointerId, x: event.clientX, y: event.clientY, start: performance.now(), node,
+    field: event.target.closest(".face-copy"), width: slot.clientWidth
+  };
+  stage.classList.add("is-dragging");
+  stage.style.setProperty("--shadow-soft", "20px");
+  slot.classList.add("dragging");
+  slot.setPointerCapture(event.pointerId);
+}
+
+let dragFrame = 0, pendingDragEvent;
+function moveDrag(event) {
+  pendingDragEvent = event;
+  if (!dragFrame) dragFrame = requestAnimationFrame(() => {
+    dragFrame = 0;
+    const latest = pendingDragEvent;
+    pendingDragEvent = undefined;
+    if (latest) paintDrag(latest);
+  });
+}
+function paintDrag(event) {
+  if (!drag && !reducedMotion.matches && !tiltEnabled) aimLight(event);
+  if (event.pointerId !== drag?.id) return;
+  const dx = event.clientX - drag.x;
+  const dy = event.clientY - drag.y;
+  if (!drag.axis && Math.hypot(dx, dy) >= 10) drag.axis = Math.abs(dx) >= Math.abs(dy) ? "horizontal" : "vertical";
+  if (drag.axis === "vertical") {
+    const progress = Math.max(0, Math.min(1, -dy / 78));
+    stage.classList.toggle("favorite-swipe", dy < -12);
+    stage.style.setProperty("--favorite-progress", progress);
+    if (!reducedMotion.matches) drag.node.style.transform =
+      "translate(" + dx * .14 + "px, " + (dy < 0 ? Math.max(-118, dy * .73) : dy * .13) + "px)";
+    return;
+  }
+  if (drag.axis !== "horizontal" || reducedMotion.matches) return;
+  let amount = dx;
+  const direction = amount < 0 ? 1 : -1;
+  const canStep = Boolean(deck[position + direction]);
+  if (!canStep) amount *= .23;
+  const progress = canStep ? Math.min(.95, Math.abs(amount) / Math.max(1, drag.width * .52)) : 0;
+  stage.style.setProperty("--pull-right", direction === 1 ? progress : 0);
+  stage.style.setProperty("--pull-left", direction === -1 ? progress : 0);
+  const rotation = Math.max(-16, Math.min(16, amount / 9));
+  drag.node.style.transform = "translate3d(" + amount * .86 + "px, " + progress * 4 + "px, 0) rotate(" + rotation + "deg) rotateY(" + (-rotation * .7) + "deg)";
+}
+
+function stopDrag(event) {
+  if (event.pointerId !== drag?.id) return;
+  if (dragFrame) cancelAnimationFrame(dragFrame);
+  dragFrame = 0; pendingDragEvent = undefined;
+  const { node, x, y, start, field, axis } = drag;
+  drag = undefined;
+  resetLight();
+  slot.classList.remove("dragging");
+  stage.classList.remove("is-dragging", "favorite-swipe");
+  stage.style.removeProperty("--favorite-progress");
+  stage.style.removeProperty("--shadow-soft");
+  stage.style.removeProperty("--pull-right");
+  stage.style.removeProperty("--pull-left");
+  const delta = event.clientX - x;
+  const vertical = event.clientY - y;
+  const horizontal = axis !== "vertical" && Math.abs(delta) > Math.abs(vertical);
+  const upward = axis !== "horizontal" && vertical < -55 && -vertical > Math.abs(delta) * 1.15;
+  if (event.type === "pointerup" && upward) markFavorite(currentCard());
+  const threshold = Math.min(84, slot.clientWidth * .19);
+  const flick = Math.abs(delta) > 24 && Math.abs(delta) / Math.max(1, performance.now() - start) > .5;
+  if (event.type === "pointerup" && horizontal && (Math.abs(delta) > threshold || flick) &&
+      step(delta < 0 ? 1 : -1, delta)) return;
+  if (event.type === "pointerup" && Math.hypot(delta, vertical) < 10) {
+    if (field) turnPage(field);
+    else if (handleCardTap(event)) return;
+  } else lastCardTap = undefined;
+  if (node.style.transform && !reducedMotion.matches) {
+    node.animate([{ transform: node.style.transform }, { transform: "none" }], {
+      duration: 180, easing: "ease-out"
+    });
+  }
+  node.style.transform = "";
+}
+
+function handleCardTap(event) {
+  const card = currentCard();
+  const tap = { id: card?.id, x: event.clientX, y: event.clientY, time: performance.now() };
+  const last = lastCardTap;
+  lastCardTap = tap;
+  if (!last || !tap.id || last.id !== tap.id || tap.time - last.time > 340 ||
+      Math.hypot(tap.x - last.x, tap.y - last.y) > 27) return false;
+  lastCardTap = undefined;
+  return openInspection();
+}
+
+function openInspection() {
+  const card = currentCard();
+  const node = slot.querySelector(".card:not(.departing)");
+  if (view !== "browse" || inspectedCard || dialog.open || !card?.print || !node) return false;
+  const edition = selectedEdition(card);
+  inspectedCard = {
+    card, node, returnFocus: document.activeElement,
+    width: node.clientWidth, height: node.clientHeight
+  };
+  node.getAnimations().forEach(animation => animation.cancel());
+  node.style.transform = "";
+  inspectPointers.clear();
+  inspectTap = undefined;
+  lastInspectionTap = undefined;
+  inspectScale = 1.45;
+  inspectX = inspectY = 0;
+  inspectPlane.replaceChildren(node);
+  select("#inspect-title").textContent = card.name;
+  select("#inspect-edition").textContent = edition ? edition.name + " · " + edition.code : "";
+  select("#inspect-compare").hidden = card.editions.length < 2;
+  inspection.showModal();
+  layoutInspection();
+  observeFace();
+  queueLight(light.x, light.y);
+  return true;
+}
+
+function finishInspection() {
+  if (!inspectedCard) return;
+  const { card, node, returnFocus } = inspectedCard;
+  inspectedCard = undefined;
+  inspectPointers.clear();
+  inspectTap = undefined;
+  lastInspectionTap = undefined;
+  inspectViewport.classList.remove("is-panning");
+  if (currentCard() === card && view === "browse") {
+    slot.prepend(node);
+    fitFaceGeometry(node);
+    observeFace();
+    updatePrintNote();
+  } else node.remove();
+  if (returnFocus instanceof HTMLElement && returnFocus !== document.body && returnFocus.isConnected) {
+    returnFocus.focus({ preventScroll: true });
+  }
+}
+
+function layoutInspection() {
+  if (!inspection.open || !inspectedCard) return;
+  const { width, height } = inspectedCard;
+  inspectFit = Math.min((inspectViewport.clientWidth - 20) / width, (inspectViewport.clientHeight - 20) / height, 620 / width);
+  if (inspectFit <= 0) return;
+  inspectPlane.style.width = width + "px";
+  inspectPlane.style.height = height + "px";
+  updateInspection();
+  fitFaceGeometry(inspectedCard.node);
+}
+
+function updateInspection() {
+  const renderedScale = inspectFit * inspectScale;
+  const maxX = Math.max(0, (inspectPlane.offsetWidth * renderedScale - inspectViewport.clientWidth) / 2);
+  const maxY = Math.max(0, (inspectPlane.offsetHeight * renderedScale - inspectViewport.clientHeight) / 2);
+  inspectX = Math.min(maxX, Math.max(-maxX, inspectX));
+  inspectY = Math.min(maxY, Math.max(-maxY, inspectY));
+  inspectPlane.style.transform = "translate(-50%, -50%) translate(" + inspectX + "px," + inspectY +
+    "px) scale(" + renderedScale + ")";
+  select("#inspect-zoom").value = Math.round(inspectScale * 100) + "%";
+  select("#inspect-less").disabled = inspectScale <= 1;
+  select("#inspect-more").disabled = inspectScale >= 3.5;
+}
+
+function scaleInspection(scale, anchor) {
+  const next = Math.min(3.5, Math.max(1, scale));
+  if (anchor) {
+    const bounds = inspectViewport.getBoundingClientRect();
+    const x = anchor.x - bounds.left - bounds.width / 2;
+    const y = anchor.y - bounds.top - bounds.height / 2;
+    const ratio = next / inspectScale;
+    inspectX = x - (x - inspectX) * ratio;
+    inspectY = y - (y - inspectY) * ratio;
+  }
+  inspectScale = next;
+  updateInspection();
+}
+
+function resetInspection() {
+  inspectScale = 1;
+  inspectX = inspectY = 0;
+  updateInspection();
+}
+
+function captureInspectPointer(event) {
+  if (event.button !== 0 || !inspectedCard || inspectPointers.size >= 2) return;
+  const point = { x: event.clientX, y: event.clientY };
+  inspectPointers.set(event.pointerId, point);
+  if (inspectPointers.size > 1) lastInspectionTap = undefined;
+  inspectViewport.setPointerCapture(event.pointerId);
+  inspectTap = inspectPointers.size === 1
+    ? { id: event.pointerId, ...point, onCard: !!event.target.closest(".card"), field: event.target.closest(".face-copy") } : undefined;
+  inspectViewport.classList.add("is-panning");
+}
+
+function pointCenter([a, b]) { return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+function pointDistance([a, b]) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+function moveInspectPointer(event) {
+  if (!inspectedCard) return;
+  if (!reducedMotion.matches) aimLight(event, inspectPlane);
+  const old = inspectPointers.get(event.pointerId);
+  if (!old) return;
+  const before = [...inspectPointers.values()];
+  const point = { x: event.clientX, y: event.clientY };
+  inspectPointers.set(event.pointerId, point);
+  if (inspectTap && Math.hypot(point.x - inspectTap.x, point.y - inspectTap.y) > 9) { inspectTap = undefined; lastInspectionTap = undefined; }
+  if (before.length === 2) {
+    const after = [...inspectPointers.values()];
+    const distance = pointDistance(before);
+    if (distance > 4) {
+      const previous = pointCenter(before);
+      const next = pointCenter(after);
+      scaleInspection(inspectScale * pointDistance(after) / distance, previous);
+      inspectX += next.x - previous.x;
+      inspectY += next.y - previous.y;
+    }
+  } else {
+    inspectX += point.x - old.x;
+    inspectY += point.y - old.y;
+  }
+  updateInspection();
+}
+
+function releaseInspectPointer(event) {
+  if (!inspectPointers.delete(event.pointerId)) return;
+  if (inspectTap?.id === event.pointerId && event.type === "pointerup" && inspectTap.onCard) {
+    const tap = {x:event.clientX,y:event.clientY,time:performance.now()};
+    const last = lastInspectionTap;
+    if (last && tap.time-last.time<=340 && Math.hypot(tap.x-last.x,tap.y-last.y)<=27) {
+      lastInspectionTap=undefined; inspectTap=undefined; inspection.close(); return;
+    }
+    lastInspectionTap=tap;
+    if (inspectTap.field) turnPage(inspectTap.field);
+  } else lastInspectionTap=undefined;
+  inspectTap = undefined;
+  if (!inspectPointers.size) inspectViewport.classList.remove("is-panning");
+}
+
+function tile(card, open, edition = null, translatedFace = false) {
+  const button = control("", "result", ()=>{if(!translatedFace||matchMedia('(prefers-reduced-motion: reduce)').matches||!document.startViewTransition){open();return;}const face=button.querySelector('.search-card-face');if(!face){open();return;}face.style.viewTransitionName='search-card-flight';const transition=document.startViewTransition(()=>{face.style.viewTransitionName='';open();const target=select('#card-slot');target.style.viewTransitionName='search-card-flight';});transition.finished.catch(()=>{}).finally(()=>{face.style.viewTransitionName='';select('#card-slot').style.viewTransitionName='';});});
+  const image = item("img", "result-art");
+  image.alt = "";
+  image.loading = "lazy";
+  image.decoding = "async";
+  if (!translatedFace && (card.thumbnail || card.print)) {
+    image.addEventListener("error", () => { image.hidden = true; }, { once: true });
+    image.src = card.thumbnail || card.print;
+    if(card.print)image.dataset.fullPrint=card.print;
+  } else image.hidden = true;
+  const label = item("span", "result-label");
+  label.append(item("span", "result-name", card.name), item("span", "result-type", card.detailType));
+  if (edition) {
+    const rarity = item("span", "result-type rarity-name", edition.name);
+    rarity.dataset.rarity = edition.group;
+    label.append(rarity);
+  }
+  if(translatedFace){const face=makeCard(card);face.classList.add('search-card-face');face.inert=true;const print=face.querySelector('img');print.loading='lazy';print.fetchPriority='low';button.append(face,label);}else button.append(image,label);
+  return button;
+}
+
+const searchTileObserver=new IntersectionObserver(entries=>{for(const e of entries){const el=e.target;if(e.isIntersecting){if(!el.firstChild&&el._build){el.append(el._build());const face=el.querySelector('.search-card-face');if(face)searchFaceObserver.observe(face);}}else if(el.firstChild&&!el.contains(document.activeElement)){const face=el.querySelector('.search-card-face');if(face)searchFaceObserver.unobserve(face);el.replaceChildren();}}},{rootMargin:'900px 0px'});
+let searchVirtual=null,searchFrame=0;
+function searchGeometry(){const grid=select('#results'),css=getComputedStyle(grid),cols=css.gridTemplateColumns.split(' ').filter(x=>x.endsWith('px')).length||2,gap=parseFloat(css.rowGap)||0,w=(grid.clientWidth-gap*(cols-1))/cols;return {grid,cols,gap,row:Math.min(cols===1&&grid.dataset.zoomed?520:Infinity,w)/(parseFloat(css.getPropertyValue("--card-ratio"))||.688)+gap};}
+function paintSearchWindow(forcedIndex=null){if(!searchVirtual||view!=='search')return;const {grid,cols,gap,row}=searchGeometry();if(!grid.clientWidth)return;const v=searchVirtual,top=forcedIndex===null?grid.getBoundingClientRect().top:innerHeight/2-row/2-Math.floor(forcedIndex/cols)*row;const first=Math.min(Math.ceil(v.limit/cols),Math.max(0,Math.floor((-top-900)/row))),last=Math.min(Math.ceil(v.limit/cols),Math.ceil((innerHeight-top+900)/row));const start=Math.min(v.limit,first*cols),end=Math.max(start,Math.min(v.limit,last*cols));if(v.start===start&&v.end===end&&v.columns===cols&&v.row===row)return;v.start=start;v.end=end;v.columns=cols;v.row=row;searchTileObserver.disconnect();searchFaceObserver.disconnect();const spacer=h=>{const e=item('div','search-virtual-spacer');e.style.height=Math.max(0,h-gap)+'px';e.style.gridColumn='1 / -1';e.setAttribute('aria-hidden','true');return e};const nodes=[];if(start)nodes.push(spacer(first*row));for(let index=start;index<end;index++){const card=v.matches[index],el=item('div','search-placeholder');el.dataset.searchIndex=index;el.setAttribute('aria-label',card.name);el._build=()=>tile(card,()=>setDeck(v.matches,rarityFilter?Catalog.rarities[rarityFilter]:"Risultati di ricerca",index,{rarity:rarityFilter,filters:{query:query.value,type,rarity:rarityFilter}}),rarityFilter?card.editions.find(e=>e.group===rarityFilter):null,true);nodes.push(el);}const remaining=Math.ceil(v.limit/cols)-Math.ceil(end/cols);if(remaining>0)nodes.push(spacer(remaining*row));grid.replaceChildren(...nodes);for(const el of grid.querySelectorAll('.search-placeholder'))searchTileObserver.observe(el);}
+function jumpSearchIndex(index){const {grid,cols,row}=searchGeometry();paintSearchWindow(index);const el=grid.querySelector('[data-search-index="'+index+'"]');if(el)el.scrollIntoView({block:'center',behavior:'instant'});else window.scrollTo(0,window.scrollY+grid.getBoundingClientRect().top+Math.floor(index/cols)*row-innerHeight/2+row/2);}
+
+function queueSearchWindow(){if(!searchFrame)searchFrame=requestAnimationFrame(()=>{searchFrame=0;paintSearchWindow()})}window.addEventListener('scroll',queueSearchWindow,{passive:true});window.addEventListener('resize',queueSearchWindow);
+function renderSearch() {
+  const grid = select("#results");
+  const count = select("#result-count");
+  const more = select("#more");
+  more.hidden = true;
+  if (!catalog) {
+    const failed = requestState === "error";
+    count.textContent = failed ? "Il catalogo non è raggiungibile." : "Caricamento del catalogo…";
+    grid.replaceChildren(...(failed ? [control("Riprova", "secondary", loadCatalog)] : []));
+    return;
+  }
+  let history=select('#search-history');if(!history){history=item('div','search-history');history.id='search-history';query.after(history);}let recent=[];try{recent=JSON.parse(localStorage.getItem('duello-search-history')||'[]');if(!Array.isArray(recent))recent=[];}catch{}history.replaceChildren();if(recent.length){const clear=control('Cancella cronologia','secondary',()=>{localStorage.removeItem('duello-search-history');renderSearch()});for(const q of recent){history.append(control(q,'secondary',()=>{query.value=q;resultLimit=pageSize;renderSearch();rememberSearch()}));}history.append(clear);}history.hidden=!recent.length;
+  const terms = Catalog.normalize(query.value.trim()).split(/\s+/).filter(Boolean);
+  const source = terms.length ? catalog.cards : catalog.browse;
+  let matches = source.filter(card =>
+    (type === "all" || card.kind === type) && terms.every(term => card.search.includes(term)) &&
+      (!rarityFilter || card.editions.some(edition => edition.group === rarityFilter)));
+  let order=select('#search-sort');if(!order){order=item('select');order.id='search-sort';order.setAttribute('aria-label','Ordina risultati');for(const [v,t] of [['default','Ordine catalogo'],['az','Nome A–Z'],['za','Nome Z–A'],['new','Più recenti'],['old','Più antiche'],['price-low','Prezzo crescente'],['price-high','Prezzo decrescente']])order.append(new Option(t,v));try{order.value=localStorage.getItem('duello-search-sort')||'default'}catch{}order.addEventListener('change',()=>{try{localStorage.setItem('duello-search-sort',order.value)}catch{}resultLimit=pageSize;renderSearch();});count.before(order);}if(order.value==='az'||order.value==='za')matches.sort((a,b)=>a.name.localeCompare(b.name,'it')*(order.value==='az'?1:-1));else if(order.value!=='default')matches=sortedCards(matches,{order:order.value});
+  let presets=select('#search-presets');if(!presets){presets=item('div','search-history');presets.id='search-presets';order.after(presets);}let saved=[];try{saved=JSON.parse(localStorage.getItem('duello-search-presets')||'[]');if(!Array.isArray(saved))saved=[];}catch{}const persist=()=>{localStorage.setItem('duello-search-presets',JSON.stringify(saved));renderSearch()};presets.replaceChildren(control('Salva ricerca','secondary',()=>{const name=prompt('Nome della ricerca',query.value.trim()||'Ricerca salvata');if(!name?.trim())return;const entry={name:name.trim(),q:query.value,type,rarity:rarityFilter,order:order.value};saved=[entry,...saved.filter(x=>x.name!==entry.name)].slice(0,30);persist()}));for(const entry of saved){const b=control(entry.name,'secondary',()=>{query.value=entry.q;type=entry.type;rarityFilter=entry.rarity;select('#rarity-filter').value=rarityFilter;document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.filter===type)));order.value=entry.order;localStorage.setItem('duello-search-sort',order.value);resultLimit=pageSize;renderSearch()});const del=control('×','secondary',()=>{if(confirm('Eliminare '+entry.name+'?')){saved=saved.filter(x=>x!==entry);persist()}});del.setAttribute('aria-label','Elimina ricerca '+entry.name);const group=item('span','search-preset');group.append(b,del);presets.append(group);}
+  let jump=select('#search-jump');if(!jump){jump=item('input');jump.id='search-jump';jump.type='number';jump.min='1';jump.placeholder='Vai alla carta n°';jump.setAttribute('aria-label','Numero della carta nei risultati');const go=control('Vai','secondary',()=>{const n=Math.max(1,Math.min(Number(jump.max)||1,Math.floor(Number(jump.value)||1)));jump.value=String(n);resultLimit=Math.max(resultLimit,n+pageSize);renderSearch();requestAnimationFrame(()=>jumpSearchIndex(n-1));});const bar=item('div','search-jump-bar');const slider=item('input');slider.type='range';slider.id='search-jump-slider';slider.min='1';slider.value='1';slider.setAttribute('aria-label','Scorrimento rapido del catalogo');slider.addEventListener('input',()=>{jump.value=slider.value});slider.addEventListener('change',()=>go.click());bar.append(jump,go,slider);count.after(bar);}let alphabet=select('#search-alphabet');if(!alphabet){alphabet=item('div','search-alphabet');alphabet.id='search-alphabet';select('#search-jump-slider').parentElement.after(alphabet);}alphabet.replaceChildren();if(order.value==='az'||order.value==='za'){const positions=new Map();matches.forEach((c,i)=>{const first=c.name.trim().replace(/^[^\p{L}\p{N}]+/u,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').charAt(0).toUpperCase();const key=/^[A-Z]$/.test(first)?first:'#';if(!positions.has(key))positions.set(key,i+1)});for(const letter of '#ABCDEFGHIJKLMNOPQRSTUVWXYZ'){const b=control(letter,'secondary',()=>{jump.value=String(positions.get(letter));alphabet.parentElement.querySelector('.search-jump-bar button').click()});b.disabled=!positions.has(letter);alphabet.append(b);}}alphabet.hidden=order.value!=='az'&&order.value!=='za';jump.max=String(matches.length);jump.disabled=!matches.length;const slider=select('#search-jump-slider');slider.max=String(Math.max(1,matches.length));slider.disabled=!matches.length;if(jump.value)slider.value=jump.value;
+  count.textContent = matches.length === 0 ? "Nessuna carta trovata."
+    : numberFormat.format(matches.length) + (matches.length === 1 ? " carta" : " carte");
+  searchTileObserver.disconnect();searchFaceObserver.disconnect();
+  searchVirtual={matches,limit:Math.min(matches.length,resultLimit),start:-1,end:-1,columns:0};grid.replaceChildren();paintSearchWindow();
+  more.hidden = matches.length <= resultLimit;
+}
+
+const searchMoreObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)&&!select('#more').hidden&&document.body.contains(select('#more'))&&select('#results').getBoundingClientRect().width>0){resultLimit+=pageSize;renderSearch();}},{rootMargin:'350px'});searchMoreObserver.observe(select('#more'));
+
+function formatDate(value) {
+  if (!value) return "";
+  const date = new Date(value + "T12:00:00Z");
+  return Number.isNaN(date.getTime()) ? "" : dateFormatter.format(date);
+}
+
+function compareDates(a, b, newest) {
+  if (!a || !b) return a ? -1 : b ? 1 : 0;
+  return newest ? b.localeCompare(a) : a.localeCompare(b);
+}
+
+function screenCards(pool, options) {
+  const terms = Catalog.normalize(options.query || "").trim().split(/\s+/).filter(Boolean);
+  return pool.filter(card =>
+    (!options.type || card.kind === options.type) &&
+    (!options.category || card.category.includes(options.category)) &&
+    (!options.attribute || card.attribute === options.attribute) &&
+    (!options.favorites || favoriteId(card)) &&
+    terms.every(term => card.search.includes(term)) &&
+    (!(options.rarity || options.expansion) || card.editions.some(edition =>
+      (!options.rarity || edition.group === options.rarity) &&
+      (!options.expansion || edition.set === options.expansion))));
+}
+
+function sortedCards(cards, options) {
+  if (!options.order) return cards;
+  const firstMatchingPrint = card => card.editions
+    .filter(edition => (!options.expansion || edition.set === options.expansion) &&
+      (!options.rarity || edition.group === options.rarity))
+    .sort((a, b) => compareDates(a.date, b.date, false))[0];
+  const printById = new Map(options.expansion || options.rarity
+    ? cards.map(card => [card.id, firstMatchingPrint(card)]) : []);
+  const date = card => printById.has(card.id) ? printById.get(card.id)?.date : card.releaseDate;
+  const expansion = card => printById.get(card.id)?.set || card.firstSet;
+  const name = (a, b) => cardCollator.compare(a.name, b.name);
+  return [...cards].sort((a, b) => {
+    if (options.order === "price-low" || options.order === "price-high") {const x=marketEstimate(a),y=marketEstimate(b);if(x===null||y===null)return (x===null?1:0)-(y===null?1:0)||name(a,b);return (options.order==="price-low"?x-y:y-x)||name(a,b);}
+    if (options.order === "new" || options.order === "old") return compareDates(date(a), date(b), options.order === "new") || name(a, b);
+    if (options.order === "set") {
+      const first = expansion(a);
+      const second = expansion(b);
+      if (!first || !second) return (first ? -1 : second ? 1 : 0) || name(a, b);
+      return cardCollator.compare(first, second) || name(a, b);
+    }
+    if (options.order === "category") return cardCollator.compare(a.detailType, b.detailType) || name(a, b);
+    return name(a, b);
+  });
+}
+
+function openBrowseFilters() {
+  if (!catalog) return;
+  const inLibrary = ["deck", "collection", "favorites"].includes(deckKind);
+  const scope = inLibrary ? deckKind : "";
+  const pool = scope === "favorites" ? favoriteCards() : inLibrary ? deckPool : catalog.browse;
+  const originalTitle = inLibrary ? deckPoolTitle : "Catalogo";
+  const content = item("form");
+  content.append(item("p", "filter-scope", inLibrary ? "Stai sfogliando " + originalTitle : "Catalogo · date delle stampe TCG conosciute"));
+  const grid = item("div", "filter-fields");
+  const fields = new Map();
+
+  function field(key, label, input, wide = false) {
+    const wrap = item("label", wide ? "filter-field wide" : "filter-field");
+    const heading=item('span','filter-field-heading');const glyphs={query:'⌕',order:'↕',type:'◇',category:'▦',attribute:'✧',rarity:'★',expansion:'▤'};const glyph=item('span','filter-glyph',glyphs[key]||'·');glyph.setAttribute('aria-hidden','true');heading.append(glyph,item('span','',label));wrap.append(heading);
+    input.name = key;
+    input.value = deckFilters[key] || "";
+    wrap.append(input);
+    grid.append(wrap);
+    fields.set(key, input);
+  }
+
+  function dropdown(key, label, options, wide = false) {
+    const input = item("select");
+    for (const [value, name] of options) {
+      const option = item("option", "", name);
+      option.value = value;
+      input.append(option);
+    }
+    field(key, label, input, wide);
+    if(desktopTools()&&['type','attribute','rarity'].includes(key)){
+      const wrap=input.parentElement;wrap.classList.add('wide','visual-filter');input.classList.add('visual-filter-native');
+      const chips=item('div','filter-chips');const glyphs={monster:'◆',spell:'✦',trap:'▣',skill:'⚡',DARK:'☾',LIGHT:'☀',EARTH:'▲',WATER:'≈',FIRE:'♨',WIND:'≋',DIVINE:'✧'};
+      for(const [value,name] of options){const chip=control('', 'filter-chip',()=>{input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));});chip.dataset.value=value;chip.dataset.kind=key;chip.title=name;chip.append(filterChipIcon(key,value),item('span','',name));chips.append(chip);}
+      const sync=()=>{for(const chip of chips.children)chip.setAttribute('aria-pressed',String(chip.dataset.value===input.value));};input.addEventListener('change',sync);content.addEventListener('input',sync);content.addEventListener('change',sync);wrap.append(chips);sync();
+    }
+  }
+
+  const search = item("input");
+  search.type = "search";
+  search.placeholder = "Nome, archetipo o codice…";
+  search.autocomplete = "off";
+  field("query", "Cerca nello sfoglio", search, true);
+  dropdown("order", "Ordina", [["", "Ordine attuale"], ["name", "Nome A–Z"], ["price-low", "Prezzo indicativo crescente (€)"], ["price-high", "Prezzo indicativo decrescente (€)"], ["new", "Più recenti"], ["old", "Più vecchie"],
+    ["set", "Per espansione"], ["category", "Per categoria"]]);
+  dropdown("type", "Tipo", [["", "Tutti"], ["monster", "Mostri"], ["spell", "Magie"], ["trap", "Trappole"], ["skill", "Abilità"]]);
+  dropdown("category", "Categoria", [["", "Tutte"], ...Object.entries(Catalog.categories)]);
+  dropdown("attribute", "Attributo", [["", "Tutti"], ...Object.entries(Catalog.attributes)]);
+  dropdown("rarity", "Rarità", [["", "Tutte"], ...Object.entries(Catalog.rarities)]);
+  dropdown("expansion", "Espansione", [["", "Tutte le espansioni"],
+    ...catalog.expansions.map(set => [set.name, [set.code, set.name].filter(Boolean).join(" · ")])], true);
+  if(desktopTools()){
+    const sections=[['Identità','◇',['type','category','attribute'],true],['Stampe','✦',['rarity','expansion'],false]];
+    for(const [title,icon,keys,initial] of sections){const section=item('details','filter-section');const pref='duello-filter-section-'+title;section.open=localStorage.getItem(pref)===null?initial:localStorage.getItem(pref)==='true';const summary=item('summary','filter-section-title');summary.append(item('span','section-symbol',icon),item('strong','',title),item('span','section-active'));const inner=item('div','filter-fields');for(const key of keys){const field=fields.get(key);if(field)inner.append(field.parentElement);}section.append(summary,inner);grid.append(section);section.addEventListener('toggle',()=>localStorage.setItem(pref,String(section.open)));const update=()=>{const count=keys.filter(key=>fields.get(key)?.value).length;summary.querySelector('.section-active').textContent=count?String(count):'';};content.addEventListener('change',update);content.addEventListener('input',update);update();}
+  }
+  content.append(grid);
+
+  const status = item("p", "filter-count");
+  status.setAttribute("role", "status");
+  const actions = item("div", "filter-actions");
+  const submit = item("button", "primary");
+  submit.type = "submit";
+  const reset = control("Azzera", "secondary", () => {
+    for (const input of fields.values()) {input.value = "";input.dispatchEvent(new Event("change",{bubbles:true}));}
+    refresh();
+  });
+  const favoriteShelf = control("Preferiti · " + numberFormat.format(favoriteCards().length), "secondary", openFavorites);
+  actions.classList.add('browse-filter-commands');submit.classList.add('filter-apply');reset.classList.add('filter-reset');favoriteShelf.classList.add('filter-favorites');submit.append(icon('cards'),item('span','','Sfoglia'),icon('next'));reset.replaceChildren(icon('reset-filter'),item('span','','Azzera'));favoriteShelf.replaceChildren(icon('heart'),item('span','','Preferiti'),item('span','favorite-total',numberFormat.format(favoriteCards().length)));actions.append(submit, reset, favoriteShelf);
+  content.append(status, actions);
+  function options() { return Object.fromEntries([...fields].map(([key, input]) => [key, input.value])); }
+  function refresh() {
+    const count = screenCards(pool, options()).length;
+    status.textContent = count ? numberFormat.format(count) + (count === 1 ? " carta" : " carte") : "Nessuna carta corrisponde ai filtri";
+
+    submit.disabled = count === 0;
+  }
+  content.addEventListener("input", refresh);
+  content.addEventListener("change", refresh);
+  content.addEventListener("submit", event => {
+    event.preventDefault();
+    const settings = options();
+    const matches = sortedCards(screenCards(pool, settings), settings);
+    if (!matches.length) return;
+    const active = settings.order === (deckFilters.order || "") ? matches.indexOf(currentCard()) : 0;
+    const title = settings.expansion || (scope ? originalTitle : "Sfoglia le carte");
+    closeBrowseTool("filters");
+    dialog.close();
+    setDeck(matches, title, Math.max(0, active), { kind: scope, pool, poolTitle: originalTitle, filters: settings });
+  });
+  refresh();
+  openBrowseTool("filters","Filtri",content,"filter-icon");
+}
+
+function sameCard(id, card) {
+  return id === card.id || catalog?.byId.get(id)?.id === card.id;
+}
+
+function copiesOf(group, card) {
+  return group.cards.reduce((count, id) => count + Number(sameCard(id, card)), 0);
+}
+
+function changeMembership(groupId, card, add) {
+  const group = collections.find(entry => entry.id === groupId);
+  if (!group || Boolean(copiesOf(group, card)) === add) return;
+  const cards = add ? [...group.cards, card.id] : group.cards.filter(id => !sameCard(id, card));
+  updateCollections(collections.map(entry => entry.id === groupId ? { ...entry, cards } : entry),
+    add ? "Aggiunta a " + group.name : "Rimossa da " + group.name);
+}
+
+function changeCopies(groupId, card, amount) {
+  const group = collections.find(entry => entry.id === groupId && entry.kind === "deck");
+  if (!group) return 0;
+  let cards;
+  if (amount > 0) cards = [...group.cards, card.id];
+  else {
+    const index = group.cards.findLastIndex(id => sameCard(id, card));
+    if (index < 0) return 0;
+    cards = group.cards.filter((_, position) => position !== index);
+  }
+  const next = { ...group, cards };
+  updateCollections(collections.map(entry => entry.id === groupId ? next : entry));
+  return copiesOf(next, card);
+}
+
+function quantityControl(group, card, restoreFocus = false) {
+  const area = item("div", "quantity");
+  const count = item("output");
+  const plus = control("+", "secondary", () => change(1));
+  const minus = control("−", "secondary", () => change(-1));
+  plus.setAttribute("aria-label", "Aggiungi una copia di " + card.name);
+  minus.setAttribute("aria-label", "Rimuovi una copia di " + card.name);
+  area.dataset.deck = group.id;
+  area.dataset.card = card.id;
+  plus.dataset.change = "plus";
+  minus.dataset.change = "minus";
+  area.append(minus, count, plus);
+
+  function display(value) {
+    count.value = numberFormat.format(value);
+    minus.disabled = value === 0;
+  }
+
+  function change(amount) {
+    const focus = restoreFocus && area.contains(document.activeElement);
+    const value = changeCopies(group.id, card, amount);
+    display(value);
+    if (focus) {
+      const row = Array.from(document.querySelectorAll("#collection-list .quantity"))
+        .find(node => node.dataset.deck === group.id && node.dataset.card === card.id);
+      if (row) row.querySelector(amount > 0 ? '[data-change="plus"]' : '[data-change="minus"]')?.focus();
+      else document.getElementById("group-" + group.id)?.focus();
+    }
+  }
+
+  display(copiesOf(group, card));
+  return area;
+}
+
+function marketEstimate(card){const key=(card.englishName||card.name).toLowerCase().trim();const q=window.cardmarketSnapshot?.cards[key];return q&&Number.isFinite(q[1])?q[1]:null;}
+function marketEuro(value){return new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(value);}
+function collectionEstimate(cards,total=cards.length){const quotes=cards.map(marketEstimate).filter(v=>v!==null);return {value:quotes.reduce((a,b)=>a+b,0),covered:quotes.length,total};}
+function renderCollections() {
+  const list = select("#collection-list");
+  const wishButton=control("Lista desideri e prezzi","secondary",showMarketWishes);
+  const physicalButton=control("Confezioni fisiche","secondary",showPhysicalProducts);
+  list.replaceChildren(...collections.map(group => {
+    const isDeck = group.kind === "deck";
+    const section = item("article", "collection");
+    section.id = "group-" + group.id;
+    section.tabIndex = -1;
+    const header = item("header", "collection-head");
+    const heading = item("div");
+    const count = group.cards.length;
+    heading.append(item("span", "group-kind", isDeck ? "Mazzo" : "Collezione"),
+      item("h2", "", group.name), item("p", "", numberFormat.format(count) + (count === 1 ? " carta" : " carte")));
+    const cards = group.cards.map(id => catalog?.byId.get(id)).filter(Boolean);
+    const estimate=collectionEstimate(cards,count);if(count){heading.append(item("p","collection-value",estimate.covered?"Stima indicativa: "+marketEuro(estimate.value):"Stima non disponibile"),item("p","result-count",estimate.covered+" / "+count+" copie quotate · trend minimo Cardmarket, edizione non verificata"));}
+    const open = index => setDeck(cards, group.name, index, { kind: isDeck ? "deck" : "collection" });
+    const actions = item("div", "collection-actions");
+    if (cards.length) actions.append(control(isDeck ? "Sfoglia mazzo" : "Sfoglia", "secondary", () => open(0)));
+    if(!isDeck)actions.append(control("Raccoglitore","secondary",()=>openBinder(group)));
+    actions.append(control("Rinomina", "secondary", () =>
+      openDialog(isDeck ? "Rinomina mazzo" : "Rinomina collezione", collectionForm({ group }))));
+    header.append(heading, actions);
+    section.append(header);
+    if (!cards.length) {
+      section.append(item("p", "collection-empty", count
+        ? "Le carte saranno visibili quando il catalogo sarà disponibile."
+        : "Usa Salva nello sfogliatore per aggiungere una carta."));
+    } else {
+      const grid = item("div", "result-grid");
+      const seen = new Set();
+      for (const [index, card] of cards.entries()) {
+        if (isDeck && seen.has(card.id)) continue;
+        seen.add(card.id);
+        const entry = item("div", "collection-entry");
+        entry.append(tile(card, () => open(index)));
+        const quote=marketEstimate(card);if(quote!==null)entry.append(item("p","collection-card-value","Da "+marketEuro(quote)+" · trend"));
+        if (isDeck) entry.append(quantityControl(group, card, true));
+        else {
+          const remove = control("Rimuovi", "remove", () => changeMembership(group.id, card, false));
+          remove.setAttribute("aria-label", "Rimuovi " + card.name + " da " + group.name);
+          entry.append(remove);
+        }
+        grid.append(entry);
+      }
+      section.append(grid);
+    }
+    return section;
+  }));
+  list.prepend(physicalButton,wishButton);
+}
+
+function filterChipIcon(key,value){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('class','chip-symbol');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.6');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');const paths={LIGHT:'M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2 M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10',DARK:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z',WATER:'M12 3C9 8 5 11 5 15a7 7 0 0 0 14 0c0-4-4-7-7-12Z',FIRE:'M12 2c2 6 8 8 8 14a8 8 0 0 1-16 0c0-4 3-7 5-9 0 4 2 5 3 5 2-3 1-6 0-10Z',EARTH:'M2 20 9 6l4 7 3-5 6 12Z',WIND:'M3 8h13a3 3 0 1 0-3-3M2 12h18a2 2 0 1 1-2 2M4 16h9a3 3 0 1 1-3 3',DIVINE:'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z',monster:'M12 3 21 8v8l-9 5-9-5V8Z M3 8l9 5 9-5M12 13v8',spell:'M12 2l2 7 7 3-7 2-2 8-2-8-7-2 7-3Z',trap:'M4 4h16v16H4Z M8 8l8 8m0-8-8 8',skill:'M13 2 4 14h7l-1 8 10-13h-7Z'};const path=document.createElementNS(ns,'path');path.setAttribute('d',paths[value]||(value?'M12 2 15 9l7 3-7 3-3 7-3-7-7-3 7-3Z':'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z'));svg.append(path);return svg;}
+function updateToolIndicators(){for(const [id,key] of [['market-card','prices'],['browse-filter','filters'],['editions','editions']]){const button=document.getElementById(id);if(!button)continue;const panel=key==='prices'?document.querySelector('.market-strip'):document.getElementById('browse-tool-'+key);button.dataset.toolOpen=String(Boolean(panel&&!panel.hidden));button.setAttribute('aria-expanded',button.dataset.toolOpen);}}
+function desktopTools(){return matchMedia('(min-width:1100px)').matches;}
+function resetBrowseTools(){for(const key of ['prices','filters','editions']){localStorage.removeItem('duello-tool-position-'+key);localStorage.removeItem('duello-tool-width-'+key);localStorage.removeItem('duello-tool-height-'+key);}for(const panel of document.querySelectorAll('.browse-tool,.market-strip')){for(const prop of ['left','right','top','bottom','z-index','width','--tool-height'])panel.style.removeProperty(prop);}}
+const resetToolsButton=control('','edition-button reset-tools',resetBrowseTools);resetToolsButton.title='Ripristina disposizione pannelli';resetToolsButton.setAttribute('aria-label',resetToolsButton.title);resetToolsButton.append(filterChipIcon('layout',''));document.querySelector('#edition-bar').append(resetToolsButton);
+function closeBrowseTool(key){document.getElementById('browse-tool-'+key)?.remove();localStorage.setItem('duello-tool-open-'+key,'false');updateToolIndicators();}
+function dragBrowseTool(panel,handle,key){let drag=null;const sizeKey='duello-tool-width-'+key,heightKey='duello-tool-height-'+key;const grip=item('span','browse-resize-grip');grip.title='Ridimensiona pannello';grip.setAttribute('aria-hidden','true');panel.append(grip);function restoreWidth(){if(!desktopTools())return;const w=Number(localStorage.getItem(sizeKey));if(w>=220)panel.style.width=Math.min(w,innerWidth-24)+'px';const h=Number(localStorage.getItem(heightKey));if(h>=150)panel.style.setProperty('--tool-height',Math.min(h,innerHeight-100)+'px');}panel._restoreWidth=restoreWidth;restoreWidth();let resizing=null;grip.addEventListener('pointerdown',e=>{if(!desktopTools()||e.button!==0)return;e.preventDefault();e.stopPropagation();const r=panel.getBoundingClientRect();resizing={x:e.clientX,y:e.clientY,w:r.width,h:r.height,left:r.left,top:r.top};panel.style.left=r.left+'px';panel.style.top=r.top+'px';panel.style.right='auto';panel.style.bottom='auto';grip.setPointerCapture(e.pointerId)});grip.addEventListener('pointermove',e=>{if(!resizing)return;panel.style.width=Math.max(220,Math.min(innerWidth-resizing.left-8,640,resizing.w+e.clientX-resizing.x))+'px';if(!panel.classList.contains('tool-minimized'))panel.style.setProperty('--tool-height',Math.max(150,Math.min(innerHeight-resizing.top-8,resizing.h+e.clientY-resizing.y))+'px')});grip.addEventListener('pointerup',()=>{if(resizing){localStorage.setItem(sizeKey,String(panel.offsetWidth));if(!panel.classList.contains('tool-minimized'))localStorage.setItem(heightKey,String(panel.offsetHeight));}resizing=null});grip.addEventListener('pointercancel',()=>{resizing=null});panel.addEventListener('pointerdown',()=>{for(const other of document.querySelectorAll('.browse-tool,.market-strip'))other.style.zIndex='9';panel.style.zIndex='12';});const storage='duello-tool-position-'+key;function restore(){try{const pos=JSON.parse(localStorage.getItem(storage));if(!pos||!desktopTools()||!panel.offsetWidth)return;panel.style.left=Math.max(8,Math.min(innerWidth-panel.offsetWidth-8,pos.x))+'px';panel.style.top=Math.max(76,Math.min(innerHeight-panel.offsetHeight-8,pos.y))+'px';panel.style.right='auto';panel.style.bottom='auto'}catch{}}panel._restorePosition=restore;requestAnimationFrame(restore);handle.addEventListener('pointerdown',e=>{if(e.button!==0||(e.target.closest('button')&&key!=='prices'))return;const r=panel.getBoundingClientRect();drag={x:e.clientX-r.left,y:e.clientY-r.top,original:r};handle.setPointerCapture(e.pointerId)});handle.addEventListener('pointermove',e=>{if(!drag)return;panel.style.left=Math.max(8,Math.min(innerWidth-panel.offsetWidth-8,e.clientX-drag.x))+'px';panel.style.top=Math.max(76,Math.min(innerHeight-panel.offsetHeight-8,e.clientY-drag.y))+'px';panel.style.right='auto';panel.style.bottom='auto';if(Math.abs(e.movementX)+Math.abs(e.movementY)>2)panel._draggedUntil=Date.now()+350});handle.addEventListener('pointerup',()=>{if(drag){const r=panel.getBoundingClientRect();localStorage.setItem(storage,JSON.stringify({x:r.left,y:r.top}));}drag=null});handle.addEventListener('pointercancel',()=>{drag=null});}
+function openBrowseTool(key,title,content,icon){if(!desktopTools()){openDialog(title,content);return}closeBrowseTool(key);const panel=item('aside','browse-tool browse-tool-'+key);panel.id='browse-tool-'+key;panel.setAttribute('aria-label',title);const header=item('header','browse-tool-header');const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS(svg.namespaceURI,'use');use.setAttribute('href','#'+icon);svg.append(use);const close=control('×','browse-tool-close',()=>closeBrowseTool(key));close.setAttribute('aria-label','Chiudi '+title);const minimize=control('−','browse-tool-close',()=>{const collapsed=panel.classList.toggle('tool-minimized');localStorage.setItem('duello-tool-minimized-'+key,String(collapsed));minimize.textContent=collapsed?'+':'−';minimize.setAttribute('aria-label',collapsed?'Espandi '+title:'Minimizza '+title);});minimize.setAttribute('aria-label','Minimizza '+title);header.append(svg,item('strong','',title),minimize,close);const body=item('div','browse-tool-body');body.append(content);panel.append(header,body);document.querySelector('#browse').append(panel);localStorage.setItem('duello-tool-open-'+key,'true');updateToolIndicators();dragBrowseTool(panel,header,key);if(localStorage.getItem('duello-tool-minimized-'+key)==='true')minimize.click();}
+function openDialog(title, content) {
+  delete dialog.dataset.cardId;
+  select("#dialog-title").textContent = title;
+  dialogContent.replaceChildren(content);
+  if (!dialog.open) dialog.showModal();
+}
+
+function collectionForm({ group, card, kind = group?.kind || "collection" } = {}) {
+  const isDeck = kind === "deck";
+  const form = item("form", "collection-form");
+  const label = item("label", "", isDeck ? "Nome del mazzo" : "Nome della collezione");
+  label.htmlFor = "collection-name";
+  const input = item("input");
+  input.id = "collection-name";
+  input.required = true;
+  input.maxLength = 60;
+  input.autocomplete = "off";
+  input.value = group?.name || "";
+  const submit = item("button", "primary", group ? "Salva nome" : card ? "Crea e aggiungi" : "Crea");
+  submit.type = "submit";
+  form.append(label, input, submit);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const name = input.value.trim();
+    if (!name) {
+      input.focus();
+      return;
+    }
+    if (group) {
+      updateCollections(collections.map(entry => entry.id === group.id ? { ...entry, name } : entry),
+        isDeck ? "Mazzo rinominato" : "Collezione rinominata");
+    } else {
+      const id = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : String(Date.now());
+      updateCollections([...collections, { id, name, kind, cards: card ? [card.id] : [] }],
+        card ? "Aggiunta a " + name : isDeck ? "Mazzo creato" : "Collezione creata");
+    }
+    if (card) openMembership(card);
+    else dialog.close();
+  });
+  return form;
+}
+
+function openMembership(card) {
+  const content = item("div");
+  for (const group of collections) {
+    if (group.kind === "deck") {
+      const row = item("div", "deck-copy-row");
+      const name = item("div");
+      name.append(item("span", "group-kind", "Mazzo"), item("div", "", group.name));
+      row.append(name, quantityControl(group, card));
+      content.append(row);
+      continue;
+    }
+    const label = item("label", "membership");
+    const checkbox = item("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = copiesOf(group, card) > 0;
+    checkbox.addEventListener("change", () => changeMembership(group.id, card, checkbox.checked));
+    label.append(checkbox, item("span", "", group.name));
+    content.append(label);
+  }
+  const newGroups = item("div", "membership-new");
+  newGroups.append(
+    control("Nuova collezione", "secondary", () => openDialog("Nuova collezione", collectionForm({ card }))),
+    control("Nuovo mazzo", "primary", () => openDialog("Nuovo mazzo", collectionForm({ card, kind: "deck" })))
+  );
+  content.append(newGroups);
+  openDialog("Salva in una raccolta", content);
+}
+
+
+function descriptionCredit(card) {
+  return card.officialPendulum ? "Testo dal database ufficiale Konami. Immagine da YGOPRODeck."
+    : "Testi e immagini delle carte forniti da YGOPRODeck.";
+}
+
+function showDetails(card) {
+  const content = item("div");
+  const meta = [card.detailType, card.level, ...card.stats.filter(stat => stat !== card.level), card.id];
+  content.append(item("p", "dialog-meta", meta.filter(Boolean).join(" · ")),
+    item("p", "dialog-description", card.description));
+  const link = item("a", "source-link", "Cerca nel database Konami");
+  link.href = card.source;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.append(icon("external"));
+  const credit = item("p", "result-count description-credit", descriptionCredit(card));
+  content.append(link, credit);
+  openDialog(card.name, content);
+  dialog.dataset.cardId = card.id;
+}
+
+async function setFocus(active) {
+  focusMode = active;
+  document.body.classList.toggle("immersive", active);
+  const card = slot.querySelector(".card");
+  if (card) fitFaceGeometry(card);
+  if (active && typeof document.documentElement.requestFullscreen === "function") {
+    try {
+      await document.documentElement.requestFullscreen();
+      nativeFullscreen = true;
+    } catch {
+      // iOS Safari can still use the immersive layout within the browser viewport.
+    }
+  }
+  if (!active && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  const full=select("#fullscreen");full.replaceChildren(icon(active?"collapse":"expand"));full.setAttribute("aria-label",active?"Esci da schermo intero":"Schermo intero");full.title=full.getAttribute("aria-label");full.setAttribute("aria-pressed",String(active));full.focus({preventScroll:true});
+}
+
+async function loadCatalog() {
+  requestState = "loading";
+  renderCard();
+  renderSearch();
+  try {
+    catalog = await Catalog.load();
+    requestState = "ready";
+    deck = catalog.browse;
+    position = browseResumeIndex(deck);
+  } catch (error) {
+    console.warn("Catalogo Duello Teca", error);
+    requestState = "error";
+  }
+  renderCard();
+  renderSearch();
+  renderCollections();
+  if(view==="expansions") renderExpansions();
+}
+
+const exitFocus = control("", "icon-button exit-focus", () => setFocus(false));
+exitFocus.setAttribute("aria-label", "Esci da schermo intero");
+exitFocus.append(icon("collapse"));
+document.body.append(exitFocus);
+
+select(".brand").addEventListener("click", () => {const cards=catalog?.browse||[];setDeck(cards,"Sfoglia le carte",browseResumeIndex(cards));});
+for (const tab of keyboardNav) tab.addEventListener("click", () => showView(tab.dataset.view));
+for (const button of document.querySelectorAll("[data-step]")) {
+  button.addEventListener("click", () => step(Number(button.dataset.step)));
+}
+for (const button of document.querySelectorAll("[data-filter]")) button.addEventListener("click", () => {
+  type = button.dataset.filter;
+  resultLimit = pageSize;
+  for (const filter of document.querySelectorAll("[data-filter]")) {
+    filter.setAttribute("aria-pressed", String(filter === button));
+  }
+  renderSearch();
+});
+
+slot.addEventListener("pointerdown", startDrag);
+slot.addEventListener("pointermove", moveDrag);
+slot.addEventListener("pointerup", stopDrag);
+slot.addEventListener("pointercancel", stopDrag);
+slot.addEventListener("lostpointercapture", stopDrag);
+slot.addEventListener("pointerleave", () => { if (!drag && !tiltEnabled) resetLight(); });
+select("#fullscreen").addEventListener("click", () => setFocus(!focusMode));
+select("#inspect-card").addEventListener("click", openInspection);
+select("#close-inspection").addEventListener("click", () => inspection.close());
+select("#inspect-more").addEventListener("click", () => scaleInspection(inspectScale + .35));
+select("#inspect-less").addEventListener("click", () => scaleInspection(inspectScale - .35));
+select("#inspect-fit").addEventListener("click", resetInspection);
+select("#inspect-compare").addEventListener("click", () => openComparison(inspectedCard?.card));
+inspection.addEventListener("close", finishInspection);
+inspectViewport.addEventListener("pointerdown", captureInspectPointer);
+inspectViewport.addEventListener("pointermove", moveInspectPointer);
+for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  inspectViewport.addEventListener(name, releaseInspectPointer);
+}
+inspectViewport.addEventListener("wheel", event => {
+  event.preventDefault();
+  scaleInspection(inspectScale * Math.exp(-event.deltaY * .002), { x: event.clientX, y: event.clientY });
+}, { passive: false });
+inspection.addEventListener("keydown", event => {
+  if (event.key === "+" || event.key === "=") scaleInspection(inspectScale + .35);
+  else if (event.key === "-") scaleInspection(inspectScale - .35);
+  else if (event.key === "0") resetInspection();
+  else if (event.key === "ArrowLeft") inspectX -= 45;
+  else if (event.key === "ArrowRight") inspectX += 45;
+  else if (event.key === "ArrowUp") inspectY -= 45;
+  else if (event.key === "ArrowDown") inspectY += 45;
+  else return;
+  event.preventDefault();
+  updateInspection();
+});
+new ResizeObserver(layoutInspection).observe(inspectViewport);
+select("#face-language").addEventListener("click", () => setFaceLanguage(faceLanguage === "it" ? "original" : "it"));
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && nativeFullscreen) {
+    nativeFullscreen = false;
+    if (focusMode) setFocus(false);
+  }
+});
+
+let searchHistoryTimer;function rememberSearch(){const q=query.value.trim();if(q.length<2)return;try{let old=JSON.parse(localStorage.getItem('duello-search-history')||'[]');if(!Array.isArray(old))old=[];localStorage.setItem('duello-search-history',JSON.stringify([q,...old.filter(x=>x!==q)].slice(0,8)));}catch{}}
+query.addEventListener("input", () => { resultLimit = pageSize; renderSearch();clearTimeout(searchHistoryTimer);searchHistoryTimer=setTimeout(()=>{rememberSearch();if(view==='search')renderSearch()},1000); });
+select("#more").addEventListener("click", () => {
+  const firstNew = resultLimit;
+  resultLimit += pageSize;
+  renderSearch();
+  jumpSearchIndex(firstNew);
+});
+for (const [value, label] of Object.entries(Catalog.rarities)) {
+  const option = item("option", "", label);
+  option.value = value;
+  select("#rarity-filter").append(option);
+}
+select("#rarity-filter").addEventListener("change", event => {
+  rarityFilter = event.target.value;
+  resultLimit = pageSize;
+  renderSearch();
+});
+select("#browse-filter").addEventListener("click",()=>{if(desktopTools()&&document.getElementById("browse-tool-filters")){closeBrowseTool("filters");return;}openBrowseFilters();});
+select("#favorite-card").addEventListener("click", () => {
+  const card = currentCard();
+  if (card) markFavorite(card, !favoriteId(card));
+});
+select("#favorites-shelf").addEventListener("click", openFavorites);
+select("#editions").addEventListener("click", () => {if(desktopTools()&&document.getElementById("browse-tool-editions")){closeBrowseTool("editions");return;}if(currentCard())openEditions(currentCard());});
+select("#shuffle-deck").addEventListener("click", shuffleDeck);
+select("#details").addEventListener("click", () => { if (currentCard()) showDetails(currentCard()); });
+select("#save").addEventListener("click", () => { if (currentCard()) openMembership(currentCard()); });
+select("#new-collection").addEventListener("click", () => openDialog("Nuova collezione", collectionForm()));
+select("#new-deck").addEventListener("click", () => openDialog("Nuovo mazzo", collectionForm({ kind: "deck" })));
+select("#close-dialog").addEventListener("click", () => dialog.close());
+dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+document.addEventListener("keydown", event => {
+  if (dialog.open || inspectedCard || view !== "browse" || event.altKey || event.metaKey || event.ctrlKey) return;
+  if (event.key.toLowerCase() === "z" && !event.repeat && openInspection()) {
+    event.preventDefault();
+    return;
+  }
+  if (event.key === "Escape" && focusMode) setFocus(false);
+  if (event.key.toLowerCase() === "f" && !event.repeat && currentCard() && !event.target.matches("input, select, textarea")) {
+    markFavorite(currentCard());
+    event.preventDefault();
+  }
+  const direction = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+  if (direction && step(direction)) event.preventDefault();
+});
+
+function refitAfterFonts() {
+  document.querySelectorAll(":is(.stage, .inspect-plane) .face-name").forEach(field => {
+    titleLayouts.delete(field);
+    fitTitle(field);
+  });
+  document.querySelectorAll(":is(.stage, .inspect-plane) .face-box").forEach(box => {
+    const state = copyLayouts.get(box.firstElementChild);
+    if (state) state.width = 0;
+    fitDescription(box);
+  });
+  updatePrintNote();
+}
+
+document.fonts?.ready.then(refitAfterFonts);
+document.fonts?.addEventListener("loadingdone", refitAfterFonts);
+setFaceLanguage(faceLanguage);
+loadCatalog().then(()=>{if(!desktopTools()||!catalog||view!=="browse")return;if(localStorage.getItem("duello-tool-open-filters")==="true")openBrowseFilters();if(localStorage.getItem("duello-tool-open-editions")==="true"&&currentCard())openEditions(currentCard());if(localStorage.getItem("duello-tool-open-prices")==="true"){marketStripOpen=true;renderMarketStrip();}});
+
+function marketMetric(label,value,note='',tone='neutral'){const box=item('div','market-metric');box.dataset.tone=tone;box.append(item('span','market-kicker',label),item('strong','market-number',value));if(note)box.append(item('em','market-note',note));return box;}
+function showMarket(inline=false){const card=currentCard();if(!card)return;const ed=selectedEdition(card);const name=card.englishName||card.name;const data=window.cardmarketSnapshot;const q=data?.cards[name.toLowerCase().trim()];const panel=item("div","market-panel");panel.classList.add("market-dashboard");panel.append(item("span","market-kicker","Quotazione di mercato"),item("h3","market-title",card.name));if(ed)panel.append(item("p","market-edition-label",ed.code+" · "+ed.name));const euro=v=>v==null?"—":new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(v);const hist=data?.history?.[name.toLowerCase().trim()]||[];const historyPanel=item("div","market-history");historyPanel.append(item("h4","","Storico Cardmarket · trend minimo tra versioni"));if(hist.length<2){historyPanel.append(item("p","result-count",hist.length?"Prima rilevazione: "+hist[0][0]+" · "+euro(hist[0][1])+". Il grafico sarà disponibile dopo almeno due rilevazioni giornaliere.":"Nessuna rilevazione disponibile."));}else{const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 300 90");svg.setAttribute("role","img");svg.setAttribute("aria-label","Andamento del trend minimo");const vals=hist.map(h=>h[1]),lo=Math.min(...vals),hi=Math.max(...vals);const line=document.createElementNS(svg.namespaceURI,"polyline");line.setAttribute("points",hist.map((h,i)=>`${8+i*284/(hist.length-1)},${78-(h[1]-lo)/Math.max(.00001,hi-lo)*66}`).join(" "));line.setAttribute("fill","none");line.setAttribute("stroke","currentColor");line.setAttribute("stroke-width","2");svg.append(line);historyPanel.append(svg,item("p","result-count",hist[0][0]+" · "+euro(vals[0])+" → "+hist.at(-1)[0]+" · "+euro(vals.at(-1))));}panel.append(historyPanel);const editionPicker=item("select","market-edition");const all=item("option","","Tutte le edizioni");all.value="";editionPicker.append(all);for(const e of card.editions){const o=item("option","",e.code+" · "+e.name);o.value=e.key;editionPicker.append(o);}editionPicker.value=ed?.key||"";const editionQuote=item("div","market-edition-quote");panel.append(editionPicker,editionQuote);function updateQuote(){const e=card.editions.find(x=>x.key===editionPicker.value);editionQuote.replaceChildren();if(e){editionQuote.append(marketMetric("Edizione selezionata",e.marketPrice!=null?new Intl.NumberFormat("it-IT",{style:"currency",currency:"USD"}).format(e.marketPrice):"—","Stima in dollari","estimate"),item("p","result-count","YGOPRODeck · prezzo indicativo in USD; non specifico per lingua o condizione. Data del prezzo non fornita."));}linksForQuote.forEach(a=>{a.href=a.dataset.base+encodeURIComponent(name+(e?" "+e.code:""));});}const linksForQuote=[];editionPicker.addEventListener("change",updateQuote);if(q){const metrics=item("div","market-metrics");metrics.append(marketMetric("Minimo indicativo",euro(q[0]),"Tutte le versioni","estimate"),marketMetric("Trend minimo",euro(q[1])),marketMetric("Trend massimo",euro(q[2])),marketMetric("Versioni quotate",String(q[3])));panel.insertBefore(metrics,historyPanel);panel.insertBefore(item("p","market-source","CARDMARKET · "+data.date+" · tutte le lingue e condizioni; non è il prezzo della specifica edizione."),historyPanel);}else panel.append(item("p","","Prezzo non associato al catalogo Cardmarket."));for(const [label,url] of [["Cardmarket","https://www.cardmarket.com/it/YuGiOh/Products/Search?searchString="],["CardTrader","https://www.cardtrader.com/en/search?q="],["eBay","https://www.ebay.ie/sch/i.html?_nkw="]]){const a=item("a","market-link",label+" — cerca offerte");a.dataset.base=url;a.href=url+encodeURIComponent(name+(ed?" "+ed.code:""));a.target="_blank";a.rel="noopener noreferrer";linksForQuote.push(a);panel.append(a);}panel.append(item("p","result-count","Disponibilità, lingua italiana, condizioni e spedizione da verificare sul marketplace."));const wish=item("div","market-panel");const target=item("input");target.type="number";target.min="0.01";target.step="0.01";target.placeholder="Prezzo obiettivo (€)";target.setAttribute("aria-label","Prezzo obiettivo in euro");const saved=marketWishes()[card.id];if(saved)target.value=saved.target;const status=item("p","result-count");wish.append(item("h4","","Lista desideri"),target,control("Salva obiettivo","secondary",()=>{const v=Number(target.value);if(!Number.isFinite(v)||v<=0){status.textContent="Inserisci un prezzo positivo.";return;}const w=marketWishes();w[card.id]={target:v,name:card.name};try{localStorage.setItem("duello-market-wishes",JSON.stringify(w));status.textContent="Obiettivo salvato.";}catch{status.textContent="Salvataggio non disponibile.";}}),status);panel.append(wish);updateQuote();if(inline){panel.querySelector(".market-kicker")?.remove();panel.querySelector(".market-title")?.remove();panel.querySelector(".market-metrics")?.remove();return panel;}openDialog("Prezzi e acquisto",panel);}
+var marketStrip=item('div','market-strip'), marketStripOpen=false;
+marketStrip.hidden=true;
+select('#browse').after(marketStrip);
+var quoteButton=item('div','market-quote');quoteButton.tabIndex=-1;
+var quoteHeader=item('div','quote-header');quoteHeader.append(item('strong','','Mercato'),item('em','','Cardmarket'));var quoteCardName=item('div','quote-card-name');
+var quoteGrid=item('div','quote-grid');var quoteValues=['Minimo indicativo','Trend min.','Trend max.'].map(label=>{const cell=item('div','quote-cell');const value=item('strong','market-amount');cell.append(item('span','quote-label',label),value);quoteGrid.append(cell);return value;});
+var quoteFooter=item('div','quote-footer');var quoteCount=item('span');quoteFooter.append(quoteCount);
+var quoteEdition=item('div','quote-edition');var quoteEditionName=item('span');var quoteEditionValue=item('strong');quoteEdition.append(quoteEditionName,quoteEditionValue);var quoteScroll=item('div','quote-scroll');var quoteDetails=item('div','quote-details');quoteScroll.append(quoteCardName,quoteGrid,quoteEdition,quoteFooter,quoteDetails);quoteButton.append(quoteHeader,quoteScroll);
+var closeQuote=control('×','market-close',()=>{marketStripOpen=false;localStorage.setItem('duello-tool-open-prices','false');renderMarketStrip();select('#market-card').focus({preventScroll:true});select('#market-card').scrollIntoView({block:'nearest'});});
+closeQuote.setAttribute('aria-label','Chiudi prezzi e torna ai comandi');const minimizeQuote=control('−','market-minimize',()=>{const collapsed=marketStrip.classList.toggle('tool-minimized');localStorage.setItem('duello-tool-minimized-prices',String(collapsed));minimizeQuote.textContent=collapsed?'+':'−';minimizeQuote.setAttribute('aria-label',collapsed?'Espandi prezzi':'Minimizza prezzi');});minimizeQuote.setAttribute('aria-label','Minimizza prezzi');marketStrip.append(quoteButton,minimizeQuote,closeQuote);if(localStorage.getItem('duello-tool-minimized-prices')==='true')minimizeQuote.click();dragBrowseTool(marketStrip,quoteHeader,'prices');quoteButton.addEventListener('click',e=>{if(Date.now()<(marketStrip._draggedUntil||0)){e.preventDefault();e.stopImmediatePropagation()}},true);
+function renderMarketStrip(){requestAnimationFrame(updateToolIndicators);if(!marketStrip)return;const card=currentCard();marketStrip.hidden=!marketStripOpen||!card;document.body.classList.toggle('market-visible',!marketStrip.hidden&&!desktopTools());if(marketStrip.hidden)return;if(desktopTools()){marketStrip._restoreWidth?.();marketStrip._restorePosition?.();}quoteCardName.textContent=card.name;const q=window.cardmarketSnapshot?.cards?.[(card.englishName||card.name).toLowerCase().trim()];quoteValues.forEach((v,i)=>v.textContent=q?.[i]==null?'—':marketEuro(q[i]));const ed=selectedEdition(card);quoteEditionName.textContent=ed?ed.code+' · Stima edizione':'Edizione non selezionata';quoteEditionValue.textContent=ed?.marketPrice!=null?new Intl.NumberFormat('it-IT',{style:'currency',currency:'USD'}).format(ed.marketPrice):'N/D';quoteCount.textContent=q?q[3]+' versioni · '+(window.cardmarketSnapshot.date||'').slice(0,10).split('-').reverse().join('/'):'Quotazione non disponibile';const detailKey=JSON.stringify([card.id,ed?.key,window.cardmarketSnapshot?.date]);if(quoteDetails.dataset.key!==detailKey){quoteDetails.dataset.key=detailKey;const detail=showMarket(true);const source=detail.querySelector('.market-source');const history=detail.querySelector('.market-history');const picker=detail.querySelector('.market-edition');const estimate=detail.querySelector('.market-edition-quote');const links=[...detail.querySelectorAll('a.market-link')];const wish=detail.querySelector('.market-panel');const section=(title,iconName,nodes)=>{const box=item('section','quote-section');const heading=item('h4','quote-section-heading');heading.append(icon(iconName),item('span','',title));box.append(heading,...nodes.filter(Boolean));return box;};const sourceBox=section('Dati e metodologia','info',[source]);const historyBox=section('Andamento del mercato','layers',[history]);history?.querySelector('h4')?.remove();const editionBox=section('Stampa specifica','cards',[picker,estimate]);const linkBox=section('Cerca offerte','search-icon',links);for(const link of links){link.textContent=link.textContent.split(' — ')[0];}const wishBox=section('Prezzo obiettivo','heart',[wish]);wish?.querySelector('h4')?.remove();const remaining=[...detail.children].filter(e=>e.classList.contains('result-count')||e.classList.contains('market-edition-label'));linkBox.append(...remaining.filter(e=>e.classList.contains('result-count')));const fold=(box,key,initial)=>{const d=item('details','quote-fold');const h=box.querySelector('.quote-section-heading');const summary=item('summary','quote-fold-heading');summary.append(...h.childNodes);h.remove();d.append(summary,...box.childNodes);d.open=localStorage.getItem('duello-price-section-'+key)===null?initial:localStorage.getItem('duello-price-section-'+key)==='true';d.addEventListener('toggle',()=>localStorage.setItem('duello-price-section-'+key,String(d.open)));return d;};quoteDetails.replaceChildren(fold(editionBox,'edition',true),fold(linkBox,'links',true),fold(historyBox,'history',false),fold(wishBox,'wish',false),fold(sourceBox,'source',false));quoteScroll.scrollTop=0;}quoteButton.setAttribute('aria-label','Cardmarket, '+quoteValues.map(v=>v.textContent).join(', '));}
+select('#market-card').addEventListener('click',()=>{
+  if(marketStripOpen){marketStripOpen=false;localStorage.setItem('duello-tool-open-prices','false');renderMarketStrip();return;}
+  marketStripOpen=true;
+  if(desktopTools())localStorage.setItem('duello-tool-open-prices','true');
+  renderMarketStrip();
+  quoteButton.focus({preventScroll:true});if(!desktopTools())marketStrip.scrollIntoView({block:'end',behavior:'instant'});
+});
+
+function showExpansionCost(set){const cards=expansionIndex.get(set.name)||[];const panel=item("div","market-panel");panel.append(item("h3","",set.name));const picker=item("select","market-edition");const all=item("option","","Tutte le mie collezioni (esclusi mazzi)");all.value="";picker.append(all);for(const g of collections.filter(g=>g.kind!=="deck")){const o=item("option","",g.name);o.value=g.id;picker.append(o);}const details=item("div","market-panel");panel.append(picker,details);function update(){const groups=collections.filter(g=>g.kind!=="deck"&&(!picker.value||g.id===picker.value));const owned=new Set(groups.flatMap(g=>g.cards.map(id=>catalog.byId.get(id)?.id||id)));const missing=cards.filter(c=>!owned.has(c.id));const estimate=collectionEstimate(missing);details.replaceChildren(item("p","","Possedute per nome: "+(cards.length-missing.length)+" / "+cards.length),item("p","market-price",estimate.covered?"Stima mancanti: "+marketEuro(estimate.value):missing.length?"Stima non disponibile":"Nessun nome mancante"),item("p","result-count",estimate.covered+" / "+missing.length+" carte mancanti quotate. Trend minimo tra tutte le versioni: non è il costo esatto di questa espansione. Le stampe possedute non sono verificate."));if(missing.length){details.append(control("Sfoglia carte mancanti","secondary",()=>{dialog.close();setDeck(missing,set.name+" · mancanti",0,{pool:missing,filters:{expansion:set.name,order:"set"}});}));}}picker.onchange=update;update();openDialog("Completamento espansione",panel);}
+
+function marketWishes(){try{return JSON.parse(localStorage.getItem("duello-market-wishes")||"{}")||{};}catch{return {};}}
+function showMarketWishes(){const panel=item("div","market-panel");const w=marketWishes();for(const [id,entry] of Object.entries(w)){const card=catalog?.byId.get(id)||catalog?.byId.get(Number(id));const quote=card?marketEstimate(card):null;const row=item("div","market-history");row.append(item("h4","market-title",entry.name),marketMetric("Obiettivo",marketEuro(entry.target)),marketMetric("Trend minimo",quote===null?"—":marketEuro(quote),quote===null?"Quotazione non disponibile":quote<=entry.target?"Obiettivo raggiunto":"Sopra obiettivo",quote===null?"neutral":quote<=entry.target?"success":"above"));if(card)row.append(control("Sfoglia carta","secondary",()=>{dialog.close();setDeck([card],card.name,0);}));row.append(control("Rimuovi","secondary",()=>{delete w[id];try{localStorage.setItem("duello-market-wishes",JSON.stringify(w));showMarketWishes();}catch{}}));panel.append(row);}if(!Object.keys(w).length)panel.append(item("p","","Nessun obiettivo salvato. Aggiungine uno dal pannello Acquista."));openDialog("Lista desideri · prezzi indicativi",panel);}
+
+function expansionProductInfo(set){const type=expansionType(set);const panel=item("div","product-info");const booster=["booster","pack","megapack"].includes(type);if(["promo","terminal","other"].includes(type)){panel.append(item("strong","",type==="terminal"?"Distribuzione arcade":type==="promo"?"Distribuzione promozionale":"Formato non verificato"),item("small","","Tocca per consultare le carte associate. Nessuna apertura di confezione simulata."));return panel;}panel.append(item("strong","",booster?"Espansione · confezione singola":"Catalogo del prodotto"),item("small","",booster?"L’apertura mostra tutte le carte catalogate dell’espansione, non il contenuto casuale di una bustina. Il display multiplo è un prodotto distinto.":"La raccolta mostra le carte associate a questo prodotto nel catalogo; quantità e contenuto della confezione fisica non sono verificati."));if(booster)panel.append(control("Simula apertura bustina","secondary",()=>openBoosterSimulation(set)));return panel;}
+
+function openBoosterSimulation(set){const cards=expansionIndex.get(set.name)||[];const panel=item("div","market-panel");panel.append(item("h3","",set.name),item("p","","Simulazione non ufficiale, senza carte duplicate. Scegli una distribuzione libera oppure uno slot non comune garantito."));const size=item("select");for(const n of [3,5,7,9,10]){if(n>cards.length)continue;const o=item("option","",n+" carte simulate");o.value=String(n);size.append(o);}if(!size.options.length){panel.append(item("p","","Catalogo insufficiente per la simulazione."));}else{size.value=cards.length>=9?"9":size.options[size.options.length-1].value;const mode=item("select");for(const [v,label] of [["uniform","Estrazione uniforme"],["rare","Uno slot non comune garantito"],["foil","Uno slot foil garantito"]]){const o=item("option","",label);o.value=v;mode.append(o);}const note=item("p","market-note");panel.append(size,mode,note,control("Apri bustina simulata","secondary",()=>{const result=drawSimulatedBooster(cards,set.name,Number(size.value),mode.value);if(!result){note.textContent="Nessuna stampa compatibile con lo slot scelto in questa espansione.";return;}revealSimulatedBooster(set,result.cards,result.editions);}));}openDialog("Apertura simulata",panel);}
+
+function revealSimulatedBooster(set,cards,chosen){const editions=chosen||new Map(cards.map(c=>{const choices=c.editions.filter(e=>e.set===set.name);return [c.id,choices[Math.floor(Math.random()*choices.length)]||null];}));let index=0,revealed=false;const panel=item("div","booster-reveal");const stage=item("div","reveal-stage");const counter=item("p","result-count");const next=control("Rivela carta","primary",advance);const browse=control("Sfoglia carte estratte","secondary",()=>{dialog.close();setDeck(cards,set.name+" · bustina simulata",0,{pool:cards,filters:{expansion:set.name}});deckEditionOverrides=new Map(editions);renderCard();});browse.hidden=true;panel.append(counter,stage,next,browse);function render(){counter.textContent=(index+1)+" / "+cards.length;stage.replaceChildren();if(!revealed){const back=control("?","simulated-card-back",advance);back.setAttribute("aria-label","Rivela carta coperta");stage.append(back);next.textContent="Rivela carta";}else{const card=cards[index];const edition=editions.get(card.id);const face=makeCard(card);applyFinish(face,card,edition);stage.append(face);if(edition){const rarity=item("span","reveal-rarity",edition.name+" · "+edition.code);stage.append(rarity);if(edition.group!=="common"&&!reducedMotion.matches)face.classList.add("reveal-foil");}requestAnimationFrame(()=>fitFaceGeometry(face));next.textContent=index+1===cards.length?"Termina apertura":"Prossima carta";}}function advance(){if(!revealed){revealed=true;render();return;}if(index+1<cards.length){index++;revealed=false;render();}else{next.hidden=true;browse.hidden=false;counter.textContent="Apertura completata · "+cards.length+" carte";}}render();openDialog("Rivela le carte · simulazione",panel);}
+
+function drawSimulatedBooster(cards,set,count,mode){const pool=[...cards],drawn=[],editions=new Map();const pick=(predicate)=>{const eligible=pool.filter(c=>c.editions.some(e=>e.set===set&&predicate(e)));if(!eligible.length)return false;const c=eligible[Math.floor(Math.random()*eligible.length)];const prints=c.editions.filter(e=>e.set===set&&predicate(e));editions.set(c.id,prints[Math.floor(Math.random()*prints.length)]);pool.splice(pool.indexOf(c),1);drawn.push(c);return true;};if(mode!=="uniform"&&!pick(e=>mode==="rare"?e.group!=="common":["super","ultra","secret"].includes(e.group)))return null;while(drawn.length<count){if(!pick(e=>mode==="uniform"||e.group==="common")&&!pick(()=>true))break;}if(mode!=="uniform"&&drawn.length>1)drawn.push(drawn.shift());return {cards:drawn,editions};}
+
+const packCutouts=new Map();async function preparePackCutout(img){const url=img.currentSrc||img.src;if(!url||url.startsWith("blob:"))return;try{let result=packCutouts.get(url);if(result===undefined){const source=new Image();source.crossOrigin="anonymous";source.src=url;await source.decode();const scale=Math.min(1,640/Math.max(source.naturalWidth,source.naturalHeight));const w=Math.round(source.naturalWidth*scale),h=Math.round(source.naturalHeight*scale);const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(source,0,0,w,h);const data=ctx.getImageData(0,0,w,h),p=data.data,seen=new Uint8Array(w*h),queue=new Int32Array(w*h);let head=0,tail=0;function add(i){if(seen[i])return;seen[i]=1;const j=i*4;if(p[j+3]===0||Math.min(p[j],p[j+1],p[j+2])>=244&&Math.max(p[j],p[j+1],p[j+2])-Math.min(p[j],p[j+1],p[j+2])<=8)queue[tail++]=i;}for(let x=0;x<w;x++){add(x);add((h-1)*w+x);}for(let y=0;y<h;y++){add(y*w);add(y*w+w-1);}while(head<tail){const i=queue[head++];if(i%w)add(i-1);if(i%w<w-1)add(i+1);if(i>=w)add(i-w);if(i<w*(h-1))add(i+w);}result=null;if(tail>w*h*.025&&tail<w*h*.65){for(let i=0;i<tail;i++)p[queue[i]*4+3]=0;ctx.putImageData(data,0,0);const blob=await new Promise(r=>canvas.toBlob(r,"image/png"));if(blob)result=URL.createObjectURL(blob);}packCutouts.set(url,result);if(packCutouts.size>24){const key=packCutouts.keys().next().value;const old=packCutouts.get(key);if(old)URL.revokeObjectURL(old);packCutouts.delete(key);}}if(result&&img.isConnected&&(img.currentSrc||img.src)===url){img.dataset.originalPack=url;img.src=result;}}catch{/* CORS or decode failure: retain the original photograph. */}}
+
+select("#expansion-images").addEventListener("change",()=>{expansionPosition=0;renderExpansions();});
+
+function physicalProducts(){try{return JSON.parse(localStorage.getItem('duello-physical-products')||'{}');}catch{return {};}}function editPhysicalProduct(set){const all=physicalProducts(),key=set.code||set.name,old=all[key]||{};const panel=item('div','physical-product-panel');panel.append(item('h3','',set.name));const fields={};for(const [id,label] of [['sealed','Sigillate'],['opened','Aperte'],['wanted','Desiderate']]){const row=item('label','physical-product-row',label);const input=item('input');input.type='number';input.min='0';input.max='999';input.step='1';input.value=old[id]||0;fields[id]=input;row.append(input);panel.append(row);}panel.append(control('Salva','secondary',()=>{const record={name:set.name,code:set.code};for(const id of Object.keys(fields))record[id]=Math.min(999,Math.max(0,Math.floor(Number(fields[id].value)||0)));if(record.sealed||record.opened||record.wanted)all[key]=record;else delete all[key];localStorage.setItem('duello-physical-products',JSON.stringify(all));dialog.close();}));openDialog('Collezione confezioni',panel);}function showPhysicalProducts(){const panel=item('div','physical-product-panel');const entries=Object.values(physicalProducts());if(!entries.length)panel.append(item('p','','Nessuna confezione registrata. Aggiungine una dalla pagina Espansioni.'));for(const record of entries){const row=item('div','physical-product-entry');const set=catalog?.expansions.find(s=>s.code===record.code&&s.name===record.name);const image=window.expansionItalian?.[record.name]?.image||set?.image||window.expansionProductEvidence?.[record.name]?.image;if(image){const photo=item('img','physical-product-photo');photo.src=image;photo.alt=record.name;photo.loading='lazy';photo.onerror=()=>photo.remove();row.append(photo);}row.append(item('strong','',record.name),item('small','',`${record.sealed} sigillate · ${record.opened} aperte · ${record.wanted} desiderate`),control('Modifica','secondary',()=>editPhysicalProduct(record)));const link=item('a','secondary','Cerca confezione su eBay');link.href='https://www.ebay.ie/sch/i.html?_nkw='+encodeURIComponent('Yu-Gi-Oh '+record.name+' '+(record.code||'')+' sealed');link.target='_blank';link.rel='noopener noreferrer';row.append(link);panel.append(row);}openDialog('Confezioni fisiche',panel);}
+
+function upgradeSearchImages(){const grid=select('#results');if(grid.dataset.columns!=='1')return;for(const img of grid.querySelectorAll('img[data-full-print]')){if(img.getBoundingClientRect().top>innerHeight*2||img.getBoundingClientRect().bottom< -innerHeight)continue;if(img.src!==img.dataset.fullPrint){const old=img.src;img.addEventListener('error',()=>{img.hidden=false;img.src=old;},{once:true});img.src=img.dataset.fullPrint;}}}window.addEventListener('scroll',()=>{if(view==='search')upgradeSearchImages();},{passive:true});
+(()=>{const grid=select('#results');let columns=0,gesture=null,suppressUntil=0;try{columns=Math.max(0,Math.min(8,Number(localStorage.getItem('duello-search-columns'))||0));if(columns){grid.style.setProperty('--search-columns',columns);grid.dataset.zoomed='true';grid.dataset.columns=String(columns)}}catch{}const distance=(a,b)=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);function currentColumns(){return columns||getComputedStyle(grid).gridTemplateColumns.split(' ').length||2;}function resize(next,anchor,offset){const anchorIndex=gesture?.anchorIndex??Number(anchor?.dataset.searchIndex);columns=Math.max(1,Math.min(8,next));grid.style.setProperty('--search-columns',columns);grid.dataset.zoomed='true';grid.dataset.columns=String(columns);try{localStorage.setItem('duello-search-columns',String(columns))}catch{}if(columns===1)upgradeSearchImages();if(Number.isFinite(anchorIndex))jumpSearchIndex(anchorIndex);}let wheelTime=0;grid.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();if(performance.now()-wheelTime<110)return;wheelTime=performance.now();const anchor=document.elementFromPoint(e.clientX,e.clientY)?.closest('.search-placeholder')||grid.querySelector('.search-placeholder');resize(currentColumns()+(e.deltaY>0?1:-1),anchor,anchor?.getBoundingClientRect().top||0);},{passive:false});grid.addEventListener('touchstart',e=>{if(e.touches.length!==2)return;const [a,b]=e.touches;const x=(a.clientX+b.clientX)/2,y=(a.clientY+b.clientY)/2;const hit=document.elementFromPoint(x,y);const anchor=[...grid.querySelectorAll('.search-placeholder')].find(el=>{const r=el.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom})||[...grid.querySelectorAll('.search-placeholder')].sort((a,b)=>Math.abs(a.getBoundingClientRect().top-y)-Math.abs(b.getBoundingClientRect().top-y))[0];gesture={distance:distance(a,b),columns:currentColumns(),anchor,anchorIndex:Number(anchor?.dataset.searchIndex),offset:anchor?.getBoundingClientRect().top||0};e.preventDefault();},{passive:false});grid.addEventListener('touchmove',e=>{if(!gesture||e.touches.length!==2)return;e.preventDefault();const ratio=distance(...e.touches)/Math.max(1,gesture.distance);const next=Math.max(1,Math.min(8,Math.round(gesture.columns/ratio)));if(next!==currentColumns())resize(next,gesture.anchor,gesture.offset);},{passive:false});function end(e){if(gesture&&e.touches.length<2){const index=gesture.anchorIndex;gesture=null;suppressUntil=performance.now()+350;if(Number.isFinite(index))requestAnimationFrame(()=>jumpSearchIndex(index));}}grid.addEventListener('touchend',end);grid.addEventListener('touchcancel',end);grid.addEventListener('click',e=>{if(gesture||performance.now()<suppressUntil){e.preventDefault();e.stopImmediatePropagation();}},true);})();
+
+const searchFaceObserver=new ResizeObserver(entries=>{for(const entry of entries){const face=entry.target;if(face.querySelector('img')?.naturalWidth){fitFaceGeometry(face);fitTitle(face.querySelector('.face-name'));face.querySelectorAll('.face-box').forEach(box=>{if(box.querySelector('.face-copy'))fitDescription(box);});}}});
+
+function openBinder(group){const cards=group.cards.map(id=>catalog?.byId.get(String(id))).filter(Boolean);let page=0,size=9,lastPage=-1,editing=false,selected=-1;const key='duello-binder-'+group.id,prefsKey='duello-binder-prefs-'+group.id,printsKey='duello-binder-prints-'+group.id;let prints={};try{prints=JSON.parse(localStorage.getItem(printsKey)||'{}')||{}}catch{};let prefs={};try{prefs=JSON.parse(localStorage.getItem(prefsKey)||'{}')||{}}catch{}size=[4,9,12].includes(prefs.size)?prefs.size:9;page=Math.max(0,Number(prefs.page)||0);let dragged=-1;let slots=[];try{slots=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(slots))slots=[];}catch{}const ids=new Set(cards.map(c=>String(c.id))),used=new Set();slots=slots.map(id=>{id=String(id);if(!ids.has(id))return null;used.add(id);return id;});for(const c of cards)if(!used.has(String(c.id)))slots.push(String(c.id));const byId=new Map(cards.map(c=>[String(c.id),c]));function save(){try{localStorage.setItem(key,JSON.stringify(slots));}catch{}}function savePrints(){try{localStorage.setItem(printsKey,JSON.stringify(prints))}catch{}}function editPrint(index,card){const panel=item('div','binder-print-editor');panel.append(item('h3','',card.name));const record=prints[index]?.id===String(card.id)?prints[index]:{};const edition=item('select');edition.setAttribute('aria-label','Edizione della carta');edition.append(new Option('Edizione non specificata',''));for(const e of card.editions||[])edition.append(new Option([e.code,e.name,e.set].filter(Boolean).join(' · '),e.key));edition.value=record.edition||'';const quantity=item('input');quantity.type='number';quantity.min='1';quantity.max='999';quantity.value=record.quantity||1;quantity.setAttribute('aria-label','Numero di copie');const condition=item('select');condition.setAttribute('aria-label','Condizioni carta');for(const [v,n] of [['','Non specificate'],['MT','Mint'],['NM','Near Mint'],['EX','Excellent'],['GD','Good'],['LP','Light Played'],['PL','Played'],['PO','Poor']])condition.append(new Option(n,v));condition.value=record.condition||'';const language=item('select');language.setAttribute('aria-label','Lingua della stampa');for(const [v,n] of [['','Non specificata'],['IT','Italiano'],['EN','Inglese'],['DE','Tedesco'],['FR','Francese'],['ES','Spagnolo'],['PT','Portoghese'],['JP','Giapponese'],['KR','Coreano']])language.append(new Option(n,v));language.value=record.language||'';for(const [name,field] of [['Edizione e rarità',edition],['Copie',quantity],['Condizioni',condition],['Lingua',language]]){const label=item('label','',name);label.append(field);panel.append(label)}const actions=item('div','binder-print-actions');actions.append(control('Salva stampa','secondary',()=>{prints[index]={id:String(card.id),edition:edition.value,quantity:Math.max(1,Math.min(999,Math.floor(Number(quantity.value)||1))),condition:condition.value,language:language.value};savePrints();dialog.close();render();announce('Stampa salvata nel raccoglitore')}),control('Rimuovi dettagli','secondary',()=>{delete prints[index];savePrints();dialog.close();render()}));actions.append(control('Osserva carta','secondary',()=>{dialog.close();const ed=card.editions.find(e=>e.key===record.edition);if(ed)editionSelections.set(card.id,ed.key);setDeck(cards,group.name,cards.indexOf(card),{kind:'collection'});const back=control('‹ Raccoglitore','secondary',()=>{back.remove();showView('binder-page');render();requestAnimationFrame(()=>{const spread=matchMedia('(min-width:900px)').matches?2:1;sheet.querySelectorAll('.binder-pocket')[index-page*size*spread]?.scrollIntoView({block:'nearest'});});});back.id='binder-return';select('#binder-return')?.remove();select('.edition-bar').prepend(back);}),control('Svuota tasca','secondary',()=>{if(!confirm('Rimuovere tutti gli esemplari di questa tasca?'))return;const id=String(card.id);slots[index]=null;delete prints[index];if(!slots.includes(id)){group={...group,cards:group.cards.filter(v=>String(v)!==id)};byId.delete(id);const pos=cards.indexOf(card);if(pos>=0)cards.splice(pos,1);updateCollections(collections.map(g=>g.id===group.id?group:g),'Carta rimossa dalla collezione');}save();savePrints();dialog.close();render();}));panel.append(actions);openDialog('Dettagli della stampa',panel)}function pick(index){const picker=item('div','binder-picker'),input=item('input'),results=item('div','binder-picker-results');input.placeholder='Cerca una carta in italiano';input.setAttribute('aria-label','Cerca carta da inserire');picker.append(input,results);function search(){const q=Catalog.normalize(input.value.trim());results.replaceChildren();if(q.length<2){results.append(item('p','','Digita almeno due caratteri.'));return;}const matches=catalog.cards.filter(c=>Catalog.normalize(c.name).includes(q)).slice(0,30);for(const card of matches){const button=control(card.name,'secondary',()=>{const id=String(card.id);slots[index]=id;delete prints[index];savePrints();if(!byId.has(id)){cards.push(card);byId.set(id,card);group={...group,cards:[...group.cards,id]};updateCollections(collections.map(g=>g.id===group.id?group:g),'Carta aggiunta');}save();dialog.close();editPrint(index,card);render();});const img=item('img');img.src=card.thumbnail||card.print;img.loading='lazy';button.prepend(img);results.append(button);}if(!matches.length)results.append(item('p','','Nessuna carta trovata.'));}input.addEventListener('input',search);openDialog('Inserisci nella tasca '+(index+1),picker);search();input.focus();}const panel=item('div','binder-panel'),toolbar=item('div','binder-toolbar'),layout=item('select'),sheet=item('div','binder-sheet'),counter=item('span','binder-counter');for(const n of [4,9,12]){const opt=item('option','',n+' tasche');opt.value=n;layout.append(opt);}layout.value=String(size);const edit=control('Organizza','secondary',()=>{editing=!editing;selected=-1;edit.textContent=editing?'Fine':'Organizza';render();});const add=control('+ Pagina','secondary',()=>{slots.length=Math.ceil(Math.max(1,slots.length)/size)*size+size;slots=Array.from(slots,x=>x??null);save();page=Math.floor((slots.length-1)/(size*(matchMedia('(min-width:900px)').matches?2:1)));render();});const color=item('select');color.setAttribute('aria-label','Colore raccoglitore');for(const [v,n] of [['black','Nero'],['wine','Bordeaux'],['navy','Blu notte'],['forest','Verde bosco']])color.append(new Option(n,v));color.value=prefs.color||'black';color.onchange=()=>render();toolbar.append(layout,color,edit,add);const prev=control('‹','secondary',()=>{page--;render();}),next=control('›','secondary',()=>{page++;render();});const nav=item('div','binder-nav');nav.append(prev,counter,next);const valuation=item('div','binder-valuation');panel.append(toolbar,valuation,sheet,nav);function render(){const spread=matchMedia('(min-width:900px)').matches?2:1,total=Math.max(1,Math.ceil(slots.length/(size*spread)));page=Math.max(0,Math.min(page,total-1));sheet.dataset.pockets=size;sheet.dataset.cover=color.value;try{localStorage.setItem(prefsKey,JSON.stringify({page,size,color:color.value}))}catch{};const direction=page>=lastPage?1:-1;sheet.replaceChildren();if(lastPage>=0&&lastPage!==page&&!matchMedia('(prefers-reduced-motion: reduce)').matches){sheet.getAnimations().forEach(a=>a.cancel());sheet.animate([{transform:`perspective(900px) rotateY(${direction*13}deg) translateX(${direction*12}px)`,opacity:.65},{transform:'perspective(900px) rotateY(0deg) translateX(0)',opacity:1}],{duration:240,easing:'ease-out'});}lastPage=page;sheet.dataset.spread=spread;for(let side=0;side<spread;side++){const leaf=item('div','binder-leaf');leaf.dataset.pockets=size;for(let i=0;i<size;i++){const index=(page*spread+side)*size+i,card=byId.get(slots[index]);const pocket=item('div','binder-pocket');if(editing){pocket.draggable=!!card;pocket.addEventListener('dragstart',e=>{dragged=index;e.dataTransfer.setData('text/plain',String(index));e.dataTransfer.effectAllowed='move'});pocket.addEventListener('dragover',e=>{if(dragged>=0){e.preventDefault();e.dataTransfer.dropEffect='move';pocket.classList.add('binder-drop')}});pocket.addEventListener('dragleave',()=>pocket.classList.remove('binder-drop'));pocket.addEventListener('drop',e=>{e.preventDefault();if(dragged>=0&&dragged!==index){const old=slots[index]??null;slots[index]=slots[dragged];slots[dragged]=old;const detail=prints[index];if(prints[dragged])prints[index]=prints[dragged];else delete prints[index];if(detail)prints[dragged]=detail;else delete prints[dragged];save();savePrints()}dragged=-1;selected=-1;render()});pocket.addEventListener('dragend',()=>{dragged=-1;sheet.querySelectorAll('.binder-drop').forEach(e=>e.classList.remove('binder-drop'))});pocket.classList.toggle('binder-selected',selected===index);pocket.addEventListener('click',()=>{if(selected<0){if(card)selected=index;}else{const old=slots[index]??null;slots[index]=slots[selected];slots[selected]=old;const detail=prints[index];if(prints[selected])prints[index]=prints[selected];else delete prints[index];if(detail)prints[selected]=detail;else delete prints[selected];selected=-1;save();savePrints();}render();});}if(card){const button=control('','binder-card-button',()=>{if(editing)return;editPrint(index,card)});button.setAttribute('aria-label','Modifica stampa '+card.name);const face=makeCard(card);face.inert=true;face.classList.add('binder-face');const print=prints[index]?.id===String(card.id)?card.editions.find(e=>e.key===prints[index].edition):null;if(print){applyFinish(face,card,print);face.style.setProperty('--light-x','34%');face.style.setProperty('--light-y','28%');}button.append(face);pocket.append(button);const stored=prints[index]?.id===String(card.id)?prints[index]:null;if(stored){const info=item('div','binder-print-label',[card.editions?.find(e=>e.key===stored.edition)?.code||'',stored.condition||'',stored.quantity>1?'×'+stored.quantity:''].filter(Boolean).join(' · '));if(info.textContent)pocket.append(info)}}else{const plus=control('+','binder-add-pocket',()=>{if(editing&&selected>=0)return;pick(index)});plus.setAttribute('aria-label','Aggiungi carta alla tasca '+(index+1));pocket.append(plus);}leaf.append(pocket);}sheet.append(leaf);}let copies=0,covered=0,totalEUR=0,editionUSD=0,editionCovered=0;for(let i=0;i<slots.length;i++){const c=byId.get(slots[i]);if(!c)continue;const detail=prints[i]?.id===String(c.id)?prints[i]:null,n=Math.max(1,Number(detail?.quantity)||1),q=marketEstimate(c),ed=c.editions.find(e=>e.key===detail?.edition);copies+=n;if(q!==null){covered+=n;totalEUR+=q*n}if(Number.isFinite(ed?.marketPrice)){editionUSD+=ed.marketPrice*n;editionCovered+=n}}valuation.replaceChildren(item('strong','',marketEuro(totalEUR)),item('small','',`${copies} esemplari · ${new Set(slots.filter(Boolean)).size} carte uniche · ${covered}/${copies} quotati`),item('small','','Stima Cardmarket per nome, non per condizioni o stampa.'),item('small','',editionCovered?`Prezzi indicativi edizioni YGOPRODeck: ${editionUSD.toFixed(2)} · ${editionCovered}/${copies} esemplari (separati dalla stima EUR)`:'Nessuna quotazione specifica di edizione disponibile.'));heading.querySelector('.binder-count').textContent=slots.filter(Boolean).length+' tasche occupate';add.hidden=!editing;sheet.classList.toggle('binder-editing',editing);counter.textContent=(spread===2?'Pagine '+(page*2+1)+'–'+(page*2+2):'Pagina '+(page+1))+' · '+total+' '+(spread===2?'aperture':'pagine');prev.disabled=page===0;next.disabled=page===total-1;}layout.onchange=()=>{const spread=matchMedia('(min-width:900px)').matches?2:1,index=page*size*spread;size=Number(layout.value);page=Math.floor(index/(size*spread));render();};let x=0,y=0,swipedAt=-Infinity;sheet.addEventListener('click',e=>{if(performance.now()-swipedAt<350){e.preventDefault();e.stopImmediatePropagation();}},true);sheet.addEventListener('touchstart',e=>{if(e.touches.length===1){x=e.touches[0].clientX;y=e.touches[0].clientY;}},{passive:true});sheet.addEventListener('touchend',e=>{const t=e.changedTouches[0];if(!t)return;const dx=t.clientX-x,dy=t.clientY-y;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5){swipedAt=performance.now();page+=dx<0?1:-1;render();}},{passive:true});const section=select('#binder-page');const heading=item('header','binder-heading');heading.append(control('‹ Collezioni','secondary',()=>showView('collections')),item('h1','',group.name),item('span','binder-count',cards.length+' carte'));section.replaceChildren(heading,panel);showView('binder-page');render();const media=matchMedia('(min-width:900px)');media.addEventListener('change',()=>{if(section.contains(panel)&&!section.hidden){page=0;render();}});}
+
+select("#random-card").addEventListener("click",()=>{if(deck.length<2)return;const next=Math.floor(Math.random()*(deck.length-1));step((next>=position?next+1:next)-position);});
+
+const offlineCacheName='duello-yugioh-offline-snapshot-v1';
+if(window.caches)caches.open(offlineCacheName).then(c=>c.match(location.origin+'/yugioh/__duello_prices__')).then(r=>r?.json()).then(s=>{if(s?.cards){window.cardmarketSnapshot=s;renderMarketStrip()}}).catch(console.warn);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/yugioh/app.js?worker=27.1').then(async()=>{await navigator.serviceWorker.ready;const attach=()=>{if(!document.querySelector('link[rel=manifest]')){const link=document.createElement('link');link.rel='manifest';link.href='/yugioh/app.js?manifest=1';document.head.append(link)}};if(navigator.serviceWorker.controller)attach();else navigator.serviceWorker.addEventListener('controllerchange',attach,{once:true})}).catch(console.warn);
+function mergeSyncValue(key,local,remote,base){
+ const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);const merge=(a,b,c)=>{if(eq(a,b))return a;if(eq(a,c))return b;if(eq(b,c))return a;throw Error('Conflitto')};
+ const sets=(a,b,c)=>{if(![a,b,c].every(Array.isArray))throw Error('Formato');const result=[];for(const id of new Set([...c,...a,...b]))if(merge(a.includes(id),b.includes(id),c.includes(id)))result.push(id);return result};
+ try{const a=JSON.parse(local),b=JSON.parse(remote),c=JSON.parse(base);if(key.startsWith('duello-binder-')&&[a,b,c].every(x=>Array.isArray(x)&&x.every(v=>v===null||typeof v==='string'))){const slots=[];for(let i=0;i<Math.max(a.length,b.length,c.length);i++)slots.push(merge(a[i]??null,b[i]??null,c[i]??null));for(const id of new Set(slots.filter(Boolean))){const count=x=>x.filter(v=>v===id).length;if(count(slots)>Math.max(count(a),count(b),count(c)))throw Error('Inserimenti concorrenti della stessa carta');}return JSON.stringify(slots)}if(key.startsWith('duello-binder-prints-')&&[a,b,c].every(x=>x&&typeof x==='object'&&!Array.isArray(x))){const out={};for(const i of new Set([...Object.keys(a),...Object.keys(b),...Object.keys(c)])){const v=merge(a[i],b[i],c[i]);if(v!==undefined)out[i]=v;}return JSON.stringify(out)}if(key===favoriteKey&&[a,b,c].every(x=>Array.isArray(x)&&x.every(v=>typeof v==='string')))return JSON.stringify(sets(a,b,c));if(key===collectionKey&&[a,b,c].every(Array.isArray)){const maps=[a,b,c].map(x=>new Map(x.map(g=>[g.id,g])));const result=[];for(const id of new Set([...maps[2].keys(),...maps[0].keys(),...maps[1].keys()])){const [x,y,z]=maps.map(m=>m.get(id));let g;try{g=merge(x,y,z)}catch{if(!x||!y||!z||x.kind==='deck'||y.kind==='deck')throw Error('Conflitto');g={};for(const k of new Set([...Object.keys(x),...Object.keys(y),...Object.keys(z)]))g[k]=k==='cards'?sets(x[k],y[k],z[k]):merge(x[k],y[k],z[k]);}if(g)result.push(g)}return JSON.stringify(result)}}catch{}return undefined;
+}
+function syncProfileData(){return Object.fromEntries(Object.entries(profileBackup()).filter(([k])=>!k.startsWith('duello-offline')))}
+function profileBackup(){return Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('duello')&&!k.startsWith('duello-sync')).map(k=>[k,localStorage.getItem(k)]));}
+let installPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
+function showProfile(preselectedExpansion=null){const panel=item('div','market-panel');const name=item('input');name.placeholder='Nome del profilo';name.value=localStorage.getItem('duello-profile-name')||'';name.addEventListener('change',()=>localStorage.setItem('duello-profile-name',name.value));const status=item('p','','Profilo locale · '+(localStorage.getItem('duello-offline-date')||'Nessun archivio scaricato'));panel.append(name,status);const sync=item('div','market-panel');const key=item('input');key.type='password';key.placeholder='Chiave privata del profilo';key.value=localStorage.getItem('duello-sync-token')||'';const api=async(method,path='/api/profile',data)=>{const r=await fetch(path,{method,headers:{Authorization:'Bearer '+key.value,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined,cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error||'Errore');return j};const action=(label,fn)=>control(label,'secondary',async()=>{try{await fn()}catch(e){status.textContent=e.message}});sync.append(item('strong','','Profilo remoto · sincronizzazione manuale'),key,action('Crea profilo remoto',async()=>{const r=await api('POST','/api/profile/new');key.value=r.token;localStorage.setItem('duello-sync-token',r.token);localStorage.setItem('duello-sync-revision','0');status.textContent='Profilo creato. Conserva la chiave privata.'}),action('Copia chiave privata',async()=>{if(!key.value)throw Error('Nessuna chiave');await navigator.clipboard.writeText(key.value);status.textContent='Chiave copiata'}),action('Salva sul server',async()=>{const data=syncProfileData();const r=await api('PUT','/api/profile',{revision:Number(localStorage.getItem('duello-sync-revision')||0),data});localStorage.setItem('duello-sync-token',key.value);localStorage.setItem('duello-sync-revision',r.revision);localStorage.setItem('duello-sync-last',new Date().toISOString());localStorage.setItem('duello-sync-baseline',JSON.stringify(data));localStorage.setItem('duello-sync-state','Sincronizzato');status.textContent='Profilo salvato'}),action('Ripristina dal server',async()=>{if(!confirm('Sostituire i dati locali con il profilo remoto?'))return;const r=await api('GET');for(const k of Object.keys(syncProfileData()))if(!(k in r.data))localStorage.removeItem(k);for(const [k,v] of Object.entries(r.data))if(k.startsWith('duello')&&!k.startsWith('duello-sync')&&!k.startsWith('duello-offline'))localStorage.setItem(k,v);localStorage.setItem('duello-sync-token',key.value);localStorage.setItem('duello-sync-revision',r.revision);localStorage.setItem('duello-sync-baseline',syncFingerprint());localStorage.setItem('duello-sync-state','Sincronizzato');location.reload()}));const auto=item('input');auto.type='checkbox';auto.checked=localStorage.getItem('duello-sync-auto')==='yes';const autoLabel=item('label');autoLabel.append(auto,document.createTextNode(' Sincronizza automaticamente le modifiche locali'));auto.addEventListener('change',()=>{localStorage.setItem('duello-sync-auto',auto.checked?'yes':'no');if(auto.checked)autoSyncProfile()});sync.append(autoLabel,item('p','market-source',localStorage.getItem('duello-sync-state')||'Sincronizzazione manuale'),action('Controlla aggiornamenti remoti',async()=>{const r=await api('GET');const rev=Number(localStorage.getItem('duello-sync-revision')||0);status.textContent=r.revision===rev?'Profilo remoto aggiornato':`Versione locale ${rev} · remota ${r.revision}. Esporta un backup prima di ripristinare.`;}),action('Unisci modifiche non in conflitto',async()=>{const r=await api('GET');const local=syncProfileData();const raw=localStorage.getItem('duello-sync-baseline');if(!raw)throw Error('Nessuna base comune: esporta un backup e ripristina il profilo remoto');const base=JSON.parse(raw);const merged={};const conflicts=[];for(const k of new Set([...Object.keys(base),...Object.keys(local),...Object.keys(r.data)])){const a=local[k],b=r.data[k],c=base[k];if(a!==b&&a!==c&&b!==c){const combined=mergeSyncValue(k,a,b,c);if(combined===undefined)conflicts.push(k);else merged[k]=combined;continue}const v=a===c?b:a;if(v!==undefined)merged[k]=v;}if(conflicts.length){const previous=sync.querySelector('.sync-conflicts');previous?.remove();const review=item('div','sync-conflicts');review.append(item('strong','','Risolvi i conflitti'));const choices=new Map();const describe=(v)=>{if(v===undefined)return 'Eliminato';try{const x=JSON.parse(v);if(Array.isArray(x))return x.length+' elementi';if(typeof x==='object'&&x)return Object.keys(x).length+' voci';return String(x).slice(0,120)}catch{return String(v).slice(0,120)}};for(const k of conflicts){const section=item('section','sync-conflict');section.append(item('strong','',k.replace(/^duello[-.]?/,'')));for(const [label,value] of [['Locale',local[k]],['Remoto',r.data[k]]]){const choice=control(label+' · '+describe(value),'secondary',()=>{choices.set(k,value);for(const b of section.querySelectorAll('button'))b.setAttribute('aria-pressed','false');choice.setAttribute('aria-pressed','true')});choice.setAttribute('aria-pressed','false');section.append(choice)}review.append(section)}review.append(action('Applica risoluzione',async()=>{if(choices.size!==conflicts.length)throw Error('Scegli una versione per ogni conflitto');if(syncFingerprint()!==JSON.stringify(local))throw Error('Dati locali cambiati: ripeti il confronto');if(!confirm('Applicare le versioni selezionate?'))return;for(const [k,v] of choices)if(v!==undefined)merged[k]=v;const saved=await api('PUT','/api/profile',{revision:r.revision,data:merged});for(const k of Object.keys(local))if(!(k in merged))localStorage.removeItem(k);for(const [k,v] of Object.entries(merged))localStorage.setItem(k,v);localStorage.setItem('duello-sync-revision',saved.revision);localStorage.setItem('duello-sync-baseline',syncFingerprint());location.reload()}));sync.append(review);status.textContent='Scegli la versione da conservare per ciascun conflitto';return}if(!confirm('Unire le modifiche locali e remote?'))return;const saved=await api('PUT','/api/profile',{revision:r.revision,data:merged});for(const k of Object.keys(local))if(!(k in merged))localStorage.removeItem(k);for(const [k,v] of Object.entries(merged))localStorage.setItem(k,v);localStorage.setItem('duello-sync-revision',saved.revision);localStorage.setItem('duello-sync-baseline',syncFingerprint());localStorage.setItem('duello-sync-state','Sincronizzato');location.reload()}));sync.append(action('Cronologia profilo',async()=>{const r=await api('GET','/api/profile/history');const list=item('div','sync-conflicts');list.append(item('strong','','Ultime 10 versioni'));for(const v of [...r.versions].reverse())list.append(control('Versione '+v.revision+' · '+(v.date?new Date(v.date).toLocaleString('it-IT'):'iniziale'),'secondary',async()=>{try{const current=await api('GET');const old=await api('GET','/api/profile/version?revision='+v.revision);if(!confirm('Ripristinare questa versione? La versione corrente resterà nella cronologia.'))return;const saved=await api('PUT','/api/profile',{revision:current.revision,data:old.data});for(const k of Object.keys(syncProfileData()))if(!(k in old.data))localStorage.removeItem(k);for(const [k,val] of Object.entries(old.data))localStorage.setItem(k,val);localStorage.setItem('duello-sync-revision',saved.revision);localStorage.setItem('duello-sync-baseline',syncFingerprint());location.reload()}catch(e){status.textContent=e.message}}));if(!r.versions.length)list.append(item('p','','Nessuna versione precedente'));sync.querySelector('.sync-history')?.remove();list.classList.add('sync-history');sync.append(list)}));panel.append(item('p','market-source','Profilo salvato su questo dispositivo. Usa Esporta/Importa per trasferirlo su un altro.'));panel.append(control('Installa Duello Teca','secondary',async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null}else status.textContent='Apri il menu del browser e scegli Installa app o Aggiungi alla schermata Home, se disponibile.'}));panel.append(control('Esporta profilo','secondary',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,data:profileBackup()},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='duello-profilo.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}));const input=item('input');input.type='file';input.accept='.json';input.addEventListener('change',async()=>{try{const b=JSON.parse(await input.files[0].text());if(b.version!==1||!b.data)throw Error('Formato non valido');for(const [k,v] of Object.entries(b.data))if(k.startsWith('duello')&&typeof v==='string'&&!k.startsWith('duello-offline'))localStorage.setItem(k,v);location.reload()}catch(e){status.textContent=e.message}});panel.append(item('label','','Importa backup'),input);const scope=item('select');scope.append(new Option('Intero catalogo','all'),new Option('Collezioni personali','collections'),new Option('Una o più espansioni','expansion'));for(const g of collections)scope.append(new Option(g.name,'group:'+g.id));const expansionChoice=item('select');expansionChoice.multiple=true;expansionChoice.size=6;expansionChoice.setAttribute('aria-label','Espansioni da scaricare');for(const e of catalog?.expansions||[])expansionChoice.append(new Option(e.name,e.name));expansionChoice.hidden=true;const expansionFilter=item('input');expansionFilter.placeholder='Cerca espansioni';expansionFilter.hidden=true;expansionFilter.addEventListener('input',()=>{const q=expansionFilter.value.toLowerCase();for(const o of expansionChoice.options)o.hidden=!o.selected&&!o.text.toLowerCase().includes(q)});const quality=item('select');quality.append(new Option('Immagini complete + miniature','both'),new Option('Solo immagini complete','full'));const estimate=item('p','market-source');function selectedCards(){if(!catalog)return [];if(scope.value==='all')return catalog.cards;if(scope.value==='expansion'){const names=new Set(Array.from(expansionChoice.selectedOptions,o=>o.value));return catalog.cards.filter(c=>c.editions.some(e=>names.has(e.set)))}const groups=scope.value==='collections'?collections:collections.filter(g=>'group:'+g.id===scope.value);return [...new Set(groups.flatMap(g=>g.cards))].map(id=>catalog.byId.get(String(id))).filter(Boolean)}function selectedUrls(){const cards=selectedCards();const names=new Set(Array.from(expansionChoice.selectedOptions,o=>o.value));const sets=scope.value==='all'?catalog.expansions:scope.value==='expansion'?catalog.expansions.filter(e=>names.has(e.name)):[];return [...new Set([...cards.flatMap(c=>(c.printImages?.length?c.printImages:[c]).flatMap(i=>quality.value==='both'?[i.print,i.thumbnail]:[i.print])),...sets.flatMap(e=>[e.image,window.expansionItalian?.[e.name]?.image,window.expansionProductEvidence?.[e.name]?.image])].filter(Boolean))]}function updateEstimate(){expansionChoice.hidden=expansionFilter.hidden=scope.value!=='expansion';estimate.textContent=selectedCards().length+' carte · '+selectedUrls().length+' risorse immagine previste (dimensioni effettive variabili)'}scope.addEventListener('change',updateEstimate);quality.addEventListener('change',updateEstimate);expansionChoice.addEventListener('change',updateEstimate);panel.append(item('label','','Contenuto offline'),scope,expansionFilter,expansionChoice,item('label','','Qualità archivio'),quality,estimate);panel.append(control('Stima spazio download','secondary',async()=>{try{const urls=selectedUrls();const cache=await caches.open(offlineCacheName);const existing=new Set((await cache.keys()).map(k=>k.url));const pending=urls.filter(u=>!existing.has(u));if(!pending.length){estimate.textContent='Nessuna risorsa mancante';return}const sample=Array.from({length:Math.min(8,pending.length)},(_,i)=>pending[Math.floor(i*pending.length/Math.min(8,pending.length))]);let bytes=0,n=0;for(const u of sample){try{const r=await fetch(u,{method:'HEAD',mode:'cors',signal:AbortSignal.timeout(6000)});if(r.ok){const size=Number(r.headers.get('content-length'));if(size>0){bytes+=size;n++}} }catch{}}if(!n)throw Error('Dimensioni non misurabili: server immagini non accessibile');const mb=bytes/n*pending.length/1048576;const storage=await navigator.storage?.estimate?.();estimate.textContent=`${pending.length} risorse mancanti · circa ${Math.ceil(mb)} MB di dati (campione ${n}/${sample.length}). ${storage?.quota?Math.floor((storage.quota-storage.usage)/1048576)+' MB di quota browser residua.':''} La cache può occupare più spazio.`}catch(e){estimate.textContent=e.message}}));if(typeof preselectedExpansion==='string'){scope.value='expansion';for(const o of expansionChoice.options)o.selected=o.value===preselectedExpansion;}updateEstimate();let paused=false;let damagedUrls=[];const progress=item('progress');progress.max=1;progress.value=0;progress.style.width='100%';const pause=control('Interrompi','secondary',()=>{paused=true;pause.disabled=true});pause.hidden=true;panel.append(progress,pause);const download=control('Scarica / riprendi archivio offline','secondary',async()=>{download.disabled=true;paused=false;pause.hidden=false;pause.disabled=false;try{if(!catalog)throw Error('Catalogo non pronto');if(!navigator.serviceWorker||!window.caches)throw Error('Archivio offline non supportato');await navigator.serviceWorker.ready;await navigator.storage?.persist?.();const cache=await caches.open(offlineCacheName);const priceKey=location.origin+'/yugioh/__duello_prices__';if(!await cache.match(priceKey)&&window.cardmarketSnapshot?.cards)await cache.put(priceKey,new Response(JSON.stringify(window.cardmarketSnapshot),{headers:{'Content-Type':'application/json'}}));const core=[location.origin+'/yugioh/',...Array.from(document.querySelectorAll('script[src],link[rel=stylesheet]'),e=>e.src||e.href),'https://db.ygoprodeck.com/api/v7/cardinfo.php?language=it','https://db.ygoprodeck.com/api/v7/cardsets.php'];for(const u of core){const r=await fetch(u,{cache:'reload'});if(!r.ok)throw Error('Download dati non riuscito');await cache.put(u,r)}const quota=await navigator.storage?.estimate?.();if(quota?.quota&&quota.usage/quota.quota>0.9&&!confirm('Oltre il 90% della quota browser è occupato. Continuare comunque?'))return;const urls=selectedUrls();const fullArchive=scope.value==='all'&&quality.value==='both';let done=0,failed=0;const existing=new Set((await cache.keys()).map(k=>k.url));const pending=urls.filter(u=>!existing.has(u));done=urls.length-pending.length;progress.max=urls.length;progress.value=done;status.textContent=`Già archiviate: ${done}/${urls.length}`;const started=performance.now();let transferred=0;async function fetchImage(u){for(let attempt=0;attempt<3;attempt++){if(paused)throw Error('Pausa');try{let r;try{r=await fetch(u,{mode:'cors',signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('HTTP '+r.status)}catch(e){if(e.message.startsWith('HTTP'))throw e;r=await fetch(u,{mode:'no-cors',signal:AbortSignal.timeout(20000)});}if(!r.ok&&r.type!=='opaque')throw Error('HTTP');await cache.put(u,r);return}catch(e){if(attempt===2||/HTTP (404|410)/.test(e.message))throw e;await new Promise(r=>setTimeout(r,700*2**attempt))}}}for(let i=0;i<pending.length;i+=3){if(paused){status.textContent='Download interrotto. Riprendi per continuare.';return;}await Promise.all(pending.slice(i,i+3).map(async u=>{try{if(!await cache.match(u)){await fetchImage(u);transferred++}done++}catch{failed++}}));progress.value=done;const elapsed=Math.max(.1,(performance.now()-started)/1000);const rate=transferred/elapsed;const remaining=rate>0?Math.ceil(Math.max(0,pending.length-i-3)/rate):0;status.textContent=`Immagini: ${done}/${urls.length} · errori ${failed} · ${rate.toFixed(1)} img/s · ${rate>0?'circa '+Math.ceil(remaining/60)+' min rimanenti':'stima in corso'}`;await new Promise(r=>setTimeout(r,150))}if(!failed&&fullArchive)localStorage.setItem('duello-offline-date',new Date().toISOString());status.textContent=`Archivio: ${done}/${urls.length} immagini · ${failed} errori`; }catch(e){status.textContent=e.message}finally{download.disabled=false;pause.hidden=true}});panel.append(download,control('Gestisci spazio immagini','secondary',async()=>{try{const cache=await caches.open(offlineCacheName);const keys=await cache.keys();const thumbs=keys.filter(k=>new URL(k.url).hostname==='images.ygoprodeck.com'&&new URL(k.url).pathname.startsWith('/images/cards_small/'));const info=await navigator.storage?.estimate?.();status.textContent=`${thumbs.length} miniature eliminabili · ${Math.round((info?.usage||0)/1048576)} MB utilizzati`;if(!thumbs.length||!confirm('Eliminare '+thumbs.length+' miniature? Le immagini complete, i prezzi e le collezioni saranno conservati.'))return;let removed=0;for(let i=0;i<thumbs.length;i+=32){const results=await Promise.all(thumbs.slice(i,i+32).map(k=>cache.delete(k)));removed+=results.filter(Boolean).length;}localStorage.removeItem('duello-offline-date');status.textContent=`${removed} miniature eliminate. Immagini complete e dati personali conservati.`}catch(e){status.textContent=e.message}}),control('Protezione archivio locale','secondary',async()=>{try{if(!navigator.storage?.persisted)throw Error('Protezione non supportata dal browser');const before=await navigator.storage.persisted();const granted=before||await navigator.storage.persist();const info=await navigator.storage.estimate();status.textContent=(granted?'Archiviazione persistente concessa':'Archiviazione persistente non concessa dal browser')+` · ${Math.round((info.usage||0)/1048576)} MB utilizzati su ${Math.round((info.quota||0)/1048576)} MB di quota. La cancellazione manuale dei dati resta possibile.`}catch(e){status.textContent=e.message}}),control('Verifica integrità immagini','secondary',async()=>{try{const cache=await caches.open(offlineCacheName);const urls=selectedUrls();let valid=0,missing=0,invalid=0;damagedUrls=[];progress.max=Math.max(1,urls.length);progress.value=0;paused=false;pause.hidden=false;pause.disabled=false;for(let i=0;i<urls.length&&!paused;i+=4){await Promise.all(urls.slice(i,i+4).map(async u=>{if(!await cache.match(u)){missing++;return}try{const img=new Image();img.src=u;await Promise.race([img.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('Timeout')),8000))]);if(img.naturalWidth>0)valid++;else{invalid++;damagedUrls.push(u)}}catch{invalid++;damagedUrls.push(u)}}));progress.value=valid+missing+invalid;status.textContent=`Verifica: ${valid} leggibili · ${missing} mancanti · ${invalid} non decodificabili`;}status.textContent+=(paused?' · interrotta':' · completata');}catch(e){status.textContent=e.message}finally{pause.hidden=true}}),control('Ripara immagini danneggiate','secondary',async()=>{try{if(!navigator.onLine)throw Error('Connessione necessaria');if(!damagedUrls.length)throw Error('Esegui prima la verifica: nessuna immagine danneggiata rilevata');const cache=await caches.open(offlineCacheName);let fixed=0;for(const u of damagedUrls){try{const r=await fetch(u,{mode:'no-cors',cache:'reload'});if(!r.ok&&r.type!=='opaque')continue;await cache.put(u,r);const img=new Image();img.src=u;try{await img.decode();if(!img.naturalWidth)throw Error('Immagine non valida');fixed++}catch{await cache.delete(u)}}catch{}}status.textContent=`Riparate ${fixed}/${damagedUrls.length} immagini. Ripeti la verifica.`;}catch(e){status.textContent=e.message}}),control('Libera cache temporanea','secondary',async()=>{try{if(!confirm('Eliminare soltanto la cache temporanea? L’archivio scaricato e il profilo saranno conservati.'))return;await caches.delete('duello-yugioh-runtime-v1');status.textContent='Cache temporanea eliminata; archivio e profilo conservati.'}catch(e){status.textContent=e.message}}),control('Controlla spazio archivio','secondary',async()=>{try{const cache=await caches.open(offlineCacheName);const keys=await cache.keys();let images=0,opaque=0,bytes=0;for(let i=0;i<keys.length;i+=32)await Promise.all(keys.slice(i,i+32).map(async k=>{const r=await cache.match(k);if(!r)return;if(r.type==='opaque'){opaque++;return}if((r.headers.get('content-type')||'').startsWith('image/'))images++;const n=Number(r.headers.get('content-length'));if(n>0)bytes+=n;else bytes+=(await r.blob()).size}));const e=await navigator.storage?.estimate?.();status.textContent=`Archivio: ${keys.length} risorse · ${images} immagini verificabili · ${opaque} risposte opache · ${Math.round(bytes/1048576)} MB misurabili. Spazio browser: ${Math.round((e?.usage||0)/1048576)} MB.`}catch(e){status.textContent=e.message}}),control('Aggiorna catalogo' ,'secondary',async()=>{try{if(!navigator.onLine)throw Error('Connessione necessaria');const cache=await caches.open(offlineCacheName);const urls=['https://db.ygoprodeck.com/api/v7/cardinfo.php?language=it','https://db.ygoprodeck.com/api/v7/cardsets.php'];const responses=await Promise.all(urls.map(u=>fetch(u,{cache:'reload'})));if(responses.some(r=>!r.ok))throw Error('Aggiornamento non riuscito');const data=await responses[0].clone().json();if(!Array.isArray(data.data)||!data.data.length)throw Error('Catalogo vuoto');await Promise.all(urls.map((u,i)=>cache.put(u,responses[i])));localStorage.removeItem('duello-offline-date');status.textContent=`Catalogo aggiornato: ${data.data.length} carte. Ricarica e riprendi archivio per le nuove immagini.`;}catch(e){status.textContent=e.message}}),control('Aggiorna solo prezzi','secondary',async()=>{try{if(!navigator.onLine)throw Error('Connessione necessaria');const url=new URL('catalog.js',location.href);url.searchParams.set('prices',Date.now());const response=await fetch(url,{cache:'reload'});if(!response.ok)throw Error('HTTP '+response.status);const source=await response.text();const match=source.match(/window\.cardmarketSnapshot\s*=\s*(\{[^\n]+\});/);if(!match)throw Error('Snapshot non trovato');const snapshot=JSON.parse(match[1]);if(!snapshot.cards||!Object.keys(snapshot.cards).length)throw Error('Snapshot vuoto');const cache=await caches.open(offlineCacheName);await cache.put(location.origin+'/yugioh/__duello_prices__',new Response(JSON.stringify(snapshot),{headers:{'Content-Type':'application/json'}}));window.cardmarketSnapshot=snapshot;renderMarketStrip();status.textContent='Prezzi aggiornati · '+(snapshot.date||'data non disponibile');}catch(e){status.textContent=e.message}}),control('Verifica archivio' ,'secondary',async()=>{try{const cache=await caches.open(offlineCacheName);const keys=await cache.keys();const saved=new Set(keys.map(k=>k.url));const cards=catalog?.cards||[];const missing=cards.filter(c=>!c.print||!saved.has(c.print));status.textContent=`Carte con immagine archiviata: ${cards.length-missing.length}/${cards.length} · ${keys.length} risorse locali. Verifica presenza, non integrità delle immagini.`}catch(e){status.textContent=e.message}}));navigator.storage?.estimate?.().then(e=>{panel.append(item('p','market-source',`Spazio browser utilizzato: ${Math.round(e.usage/1048576)} MB · quota stimata ${Math.round(e.quota/1048576)} MB`))}).catch(()=>{});openDialog('Profilo e archivio offline',panel);}
+const offlineIndicator=item('span','offline-indicator','Offline');offlineIndicator.hidden=navigator.onLine;document.querySelector('.viewer-actions').append(offlineIndicator);for(const event of ['online','offline'])window.addEventListener(event,()=>{offlineIndicator.hidden=navigator.onLine});
+let syncBusy=false;
+const syncFingerprint=()=>JSON.stringify(syncProfileData());
+async function autoSyncProfile(){if(syncBusy||!navigator.onLine||localStorage.getItem('duello-sync-auto')!=='yes')return;const token=localStorage.getItem('duello-sync-token');if(!token)return;const data=syncProfileData(),fingerprint=JSON.stringify(data);const baseline=localStorage.getItem('duello-sync-baseline');syncBusy=true;try{if(fingerprint===baseline){const remote=await fetch('/api/profile',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(!remote.ok)throw Error('HTTP '+remote.status);const j=await remote.json();if(j.revision!==Number(localStorage.getItem('duello-sync-revision')||0)){localStorage.setItem('duello-sync-state','Aggiornamenti remoti disponibili: apri Profilo');document.querySelector('.profile-button')?.classList.add('sync-pending');}return;}const r=await fetch('/api/profile',{method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({revision:Number(localStorage.getItem('duello-sync-revision')||0),data}),cache:'no-store'});if(r.status===409){localStorage.setItem('duello-sync-state','Conflitto: apri Profilo e scegli come risolverlo');return}if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();localStorage.setItem('duello-sync-revision',j.revision);localStorage.setItem('duello-sync-baseline',fingerprint);localStorage.setItem('duello-sync-state','Sincronizzato');}catch{localStorage.setItem('duello-sync-state','In attesa di connessione')}finally{syncBusy=false}}
+// Remote sync is not available on static hosting.
+const profileButton=control('Profilo','secondary',showProfile);profileButton.classList.add('profile-button');document.querySelector('.viewer-actions').append(profileButton);
+}
+
+if(typeof document!=='undefined')(()=>{const gallery=document.querySelector('#expansion-gallery'),header=document.querySelector('.expansion-header');if(!gallery||!header)return;let scale=Math.max(0.65,Math.min(1.7,Number(localStorage.getItem('duello-expansion-zoom'))||1));const bar=document.createElement('div');bar.className='expansion-density';const minus=document.createElement('button'),plus=document.createElement('button'),value=document.createElement('button');for(const [b,t,a] of [[minus,'−','Riduci confezioni'],[plus,'+','Ingrandisci confezioni'],[value,'100%','Ripristina dimensioni']]){b.type='button';b.textContent=t;b.setAttribute('aria-label',a);bar.append(b)}header.insertBefore(bar,header.lastElementChild);function set(n){const bounds=gallery.getBoundingClientRect(),grid=gallery.querySelector('.expansion-continuous');const anchor=grid?Array.from(grid.children).find(el=>{const r=el.getBoundingClientRect();return r.bottom>bounds.top+12&&r.top<bounds.bottom}):null;const offset=anchor?anchor.getBoundingClientRect().top-bounds.top:0;scale=Math.round(Math.max(.65,Math.min(1.7,n))*100)/100;gallery.style.setProperty('--pack-zoom',scale);if(anchor&&anchor.isConnected){gallery.scrollTop+=anchor.getBoundingClientRect().top-bounds.top-offset;}value.textContent=Math.round(scale*100)+'%';minus.disabled=scale<=.65;plus.disabled=scale>=1.7;localStorage.setItem('duello-expansion-zoom',scale)}minus.onclick=()=>set(scale-.15);plus.onclick=()=>set(scale+.15);value.onclick=()=>set(1);let last=0;gallery.addEventListener('wheel',e=>{if(gallery.dataset.mode!=='grid'||!(e.ctrlKey||e.metaKey))return;e.preventDefault();if(performance.now()-last<90)return;last=performance.now();set(scale+(e.deltaY<0?.1:-.1))},{passive:false});let distance=0,start=1;gallery.addEventListener('touchstart',e=>{if(e.touches.length===2&&gallery.dataset.mode==='grid'){distance=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);start=scale}},{passive:true});gallery.addEventListener('touchmove',e=>{if(distance&&e.touches.length===2){e.preventDefault();set(start*Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)/distance)}},{passive:false});gallery.addEventListener('touchend',()=>distance=0);gallery.addEventListener('touchcancel',()=>distance=0);set(scale)})();

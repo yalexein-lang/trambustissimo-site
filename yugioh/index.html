@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#131317">
+  <meta name="description" content="Sfoglia le carte di Yu-Gi-Oh! in italiano e organizza le tue collezioni.">
+  <title>Duello Teca — Carte di Yu-Gi-Oh!</title>
+  <link rel="preconnect" href="https://db.ygoprodeck.com">
+  <link rel="preconnect" href="https://images.ygoprodeck.com">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="style.css?v=34.6">
+  <script defer src="catalog.js?v=34.6"></script>
+  <script defer src="app.js?v=34.6"></script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+    <symbol id="tilt-icon" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(18 12 12)"/><path d="M3 8 2 13m19-2-1 5"/></symbol>
+    <symbol id="reset-filter" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></symbol>
+    <symbol id="cards" viewBox="0 0 24 24"><rect x="7" y="3" width="12" height="17" rx="2"/><path d="M4 7v13a2 2 0 0 0 2 2h9m-2-15 2.5 4-2.5 4-2.5-4Z"/></symbol>
+    <symbol id="search-icon" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4 4"/></symbol>
+    <symbol id="binder" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16m4-11h4m-4 4h4"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+    <symbol id="collapse" viewBox="0 0 24 24"><path d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></symbol>
+    <symbol id="previous" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+    <symbol id="bookmark" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4Z"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5m0-8h.01"/></symbol>
+    <symbol id="zoom-in" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2"/><path d="m15 15 5 5M8 10.5h5m-2.5-2.5v5"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M20.5 8.6c0 3.9-8.5 9.1-8.5 9.1S3.5 12.5 3.5 8.6a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2Z"/></symbol>
+    <symbol id="filter-icon" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10m-7 6h4"/></symbol>
+    <symbol id="shuffle" viewBox="0 0 24 24"><path d="M4 6h3c4 0 6 12 10 12h3m-3-3 3 3-3 3M4 18h3c4 0 6-12 10-12h3m-3-3 3 3-3 3"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m12 4 8 4-8 4-8-4 8-4Zm-8 8 8 4 8-4M4 16l8 4 8-4"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9m7-1v7H5V6h7"/></symbol>
+  </svg>
+
+  <header class="masthead">
+    <button class="brand" type="button" data-view="browse" aria-label="Duello Teca, sfoglia">
+      <span class="brand-mark"><svg><use href="#cards"/></svg></span>
+      <span class="brand-type">Duello<span>Teca</span><small>YU-GI-OH! IN ITALIANO</small></span>
+    </button>
+    <nav aria-label="Navigazione principale" class="main-nav">
+      <button type="button" data-view="browse" aria-current="page"><svg><use href="#cards"/></svg>Sfoglia</button>
+      <button type="button" data-view="expansions"><svg><use href="#layers"/></svg>Espansioni</button>
+      <button type="button" data-view="search"><svg><use href="#search-icon"/></svg>Cerca</button>
+      <button type="button" data-view="collections"><svg><use href="#binder"/></svg>Collezioni</button>
+    </nav>
+    <div class="viewer-actions">
+      <button type="button" class="icon-button" id="favorite-card" aria-label="Aggiungi ai preferiti" aria-pressed="false" title="Preferiti" disabled><svg><use href="#heart"/></svg></button>
+      <button type="button" class="icon-button face-language" id="face-language" aria-label="Mostra il fronte originale" aria-pressed="true" title="Lingua sul fronte">IT</button>
+      <button type="button" class="icon-button" id="inspect-card" aria-label="Esamina la carta" title="Esamina la carta" disabled><svg><use href="#zoom-in"/></svg></button>
+      <button type="button" class="icon-button fullscreen" id="fullscreen" aria-label="Schermo intero" title="Schermo intero"><svg><use href="#expand"/></svg></button>
+    </div>
+  </header>
+
+  <main>
+    <section id="browse" class="view browse-view" aria-label="Sfoglia le carte">
+      <div class="browse-heading">
+        <h1 id="shelf-name">Sfoglia le carte</h1>
+        <span id="shelf-caption">Catalogo italiano</span>
+      </div>
+      <div class="stage" id="stage" aria-busy="true">
+        <div class="stack-tail" id="stack-tail" aria-hidden="true"></div>
+        <div class="favorite-target" aria-hidden="true"><svg><use href="#heart"/></svg><span>Preferiti</span></div>
+        <button class="round stage-arrow left" type="button" data-step="-1" aria-label="Carta precedente"><svg><use href="#previous"/></svg></button>
+        <button class="peek peek-left" id="peek-left" type="button" data-step="-1" tabindex="-1" aria-hidden="true"></button>
+        <div class="card-slot" id="card-slot"><div class="stage-message">Caricamento del catalogo…</div></div>
+        <button class="peek peek-right" id="peek-right" type="button" data-step="1" tabindex="-1" aria-hidden="true"></button>
+        <button class="round stage-arrow right" type="button" data-step="1" aria-label="Carta successiva"><svg><use href="#next"/></svg></button>
+      </div>
+      <div class="browse-controls">
+        <button type="button" class="icon-button" id="details" aria-label="Testo italiano" title="Testo italiano" disabled><svg><use href="#info"/></svg><span>Testo</span></button>
+        <div class="stepper">
+          <button type="button" data-step="-1" class="icon-button compact-arrow" aria-label="Carta precedente"><svg><use href="#previous"/></svg></button>
+          <div class="step-indicator"><span class="counter" id="counter" aria-live="polite">—</span><span class="print-note" id="print-note" aria-live="polite"></span></div>
+          <button type="button" data-step="1" class="icon-button compact-arrow" aria-label="Carta successiva"><svg><use href="#next"/></svg></button>
+        </div>
+        <button type="button" class="icon-button" id="save" aria-label="Salva in una raccolta" title="Salva in una raccolta" disabled><svg><use href="#bookmark"/></svg><span>Salva</span></button>
+        <div class="edition-bar" id="edition-bar" hidden>
+          <button type="button" class="edition-button" id="market-card">€ Prezzi</button><button type="button" class="edition-button" id="browse-filter"><svg><use href="#filter-icon"/></svg>Filtri</button>
+          <button type="button" class="edition-button" id="editions" aria-label="Edizioni e rarità"><svg><use href="#layers"/></svg><span>Edizioni e rarità</span></button>
+          <button type="button" class="edition-button" id="random-card" aria-label="Carta casuale" title="Carta casuale"><svg><use href="#shuffle"/></svg>Random</button>
+          <button type="button" class="edition-button" id="shuffle-deck" hidden><svg><use href="#shuffle"/></svg>Mescola</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="binder-page" class="view binder-view" hidden></section>
+    <section id="expansions" class="view listing" hidden>
+      <header class="expansion-header"><h1>Espansioni</h1><div class="expansion-view-switch"><button id="expansion-mode" class="secondary">Vista griglia</button></div></header><details class="expansion-filters"><summary><svg><use href="#filter-icon"/></svg> Ricerca e filtri</summary>
+      <label class="query"><input id="expansion-query" type="search" placeholder="Cerca espansione o codice…"></label>
+      <div class="expansion-toolbar"><select id="expansion-order" aria-label="Ordine"><option value="new">Più recenti</option><option value="old">Più antiche</option><option value="name">Nome</option></select></div>
+      <label class="rarity-filter">Immagini<select id="expansion-images"><option value="documented">Confezioni documentate</option><option value="all">Tutto il catalogo</option><option value="missing">Senza immagine documentata</option></select></label><label class="rarity-filter">Tipo di prodotto<select id="expansion-family"><option value="">Tutti i prodotti</option><option value="booster">Bustine / booster</option><option value="pack">Pack speciali</option><option value="megapack">Mega Pack</option><option value="tin">Tin metalliche</option><option value="structure">Structure Deck</option><option value="starter">Starter Deck / Set</option><option value="deck">Mazzi precostruiti</option><option value="box">Box / cofanetti</option><option value="special">Edizioni speciali</option><option value="terminal">Duel Terminal / arcade</option><option value="promo">Promo / eventi</option><option value="other">Tipo da verificare</option></select></label>
+      <label class="rarity-filter">Periodo<select id="expansion-era"><option value="">Tutte le epoche</option><option value="2000">2000–2004</option><option value="2005">2005–2009</option><option value="2010">2010–2014</option><option value="2015">2015–2019</option><option value="2020">2020–2024</option><option value="2025">2025–2029</option></select></label>
+      </details>
+      <div id="expansion-gallery"></div>
+    </section>
+    <section id="search" class="view listing" aria-labelledby="search-title" hidden>
+      <header class="section-title"><h1 id="search-title">Cerca carte</h1></header>
+      <label class="query"><svg><use href="#search-icon"/></svg><input id="query" type="search" placeholder="Nome, archetipo o codice…" aria-label="Cerca per nome, archetipo o codice" autocomplete="off"></label>
+      <div class="filters" role="group" aria-label="Tipo di carta">
+        <button type="button" data-filter="all" aria-pressed="true">Tutte</button>
+        <button type="button" data-filter="monster" aria-pressed="false">Mostri</button>
+        <button type="button" data-filter="spell" aria-pressed="false">Magie</button>
+        <button type="button" data-filter="trap" aria-pressed="false">Trappole</button>
+      </div>
+      <label class="rarity-filter">Rarità della stampa<select id="rarity-filter"><option value="">Tutte le rarità</option></select></label>
+      <p class="result-count" id="result-count" role="status"></p>
+      <div class="result-grid" id="results"></div>
+      <button class="secondary load-more" id="more" type="button" hidden>Mostra altre carte</button>
+    </section>
+
+    <section id="collections" class="view listing" aria-labelledby="collections-title" hidden>
+      <header class="section-title">
+        <h1 id="collections-title">Collezioni e mazzi</h1>
+        <div class="collection-actions">
+          <button type="button" class="secondary" id="favorites-shelf"><svg><use href="#heart"/></svg>Preferiti</button>
+          <button type="button" class="secondary" id="new-collection">Nuova collezione</button>
+          <button type="button" class="primary" id="new-deck"><svg><use href="#plus"/></svg>Nuovo mazzo</button>
+        </div>
+      </header>
+      <div id="collection-list"></div>
+    </section>
+  </main>
+
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <header class="dialog-header"><h2 id="dialog-title"></h2><button class="icon-button" id="close-dialog" type="button" aria-label="Chiudi"><svg><use href="#close"/></svg></button></header>
+    <div id="dialog-content"></div>
+  </dialog>
+  <dialog id="inspection" class="inspection" aria-labelledby="inspect-title">
+    <header class="inspect-toolbar">
+      <div class="inspect-heading"><h2 id="inspect-title"></h2><p id="inspect-edition"></p></div>
+      <button class="icon-button" id="close-inspection" type="button" aria-label="Chiudi esame carta"><svg><use href="#close"/></svg></button>
+    </header>
+    <div id="inspect-viewport" class="inspect-viewport" aria-label="Carta ingrandita">
+      <div id="inspect-plane" class="inspect-plane"></div>
+    </div>
+    <footer class="inspect-tools">
+      <div class="inspect-buttons">
+        <button class="secondary" id="inspect-less" type="button" aria-label="Riduci zoom">−</button>
+        <button class="secondary" id="inspect-fit" type="button" aria-label="Adatta carta allo schermo"><output id="inspect-zoom"></output></button>
+        <button class="secondary" id="inspect-more" type="button" aria-label="Aumenta zoom">+</button>
+      </div>
+      <button class="secondary" id="inspect-compare" type="button">Confronta edizioni</button>
+    </footer>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <template id="card-template">
+    <figure class="card">
+      <img class="card-print" alt="" draggable="false">
+      <span class="foil" aria-hidden="true"><span class="foil-frame"></span><span class="foil-art"></span></span>
+      <div class="face-text" hidden>
+        <p class="face-name"></p>
+        <div class="face-box face-pendulum-box" hidden><p class="face-copy face-pendulum"></p></div>
+        <div class="face-box face-description-box" hidden><p class="face-copy face-description"></p></div>
+      </div>
+      <p class="print-fallback" hidden></p>
+    </figure>
+  </template>
+</body>
+</html>
