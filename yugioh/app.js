@@ -2483,7 +2483,10 @@ function organizeOfflinePanel(panel,status,scope,quality,download,progress,pause
   const start=nodes.findIndex(n=>n.textContent==='Contenuto offline'),end=nodes.indexOf(download);
   for(const [i,node] of nodes.entries()){if(node===status)continue;if(i<start)backup.append(node);else if(i<=end)archive.append(node);else tools.append(node)}
   download.className='primary offline-download';progress.className='offline-progress';pause.classList.add('offline-pause');status.className='offline-status';status.setAttribute('role','status');
-  panel.replaceChildren(archive,status,backup,advanced);
+  const profileDetails=item('details','offline-advanced offline-profile-details');profileDetails.append(item('summary','','Profilo locale e backup'),backup);
+  const tabs=item('div','offline-section-tabs');const archiveTab=control('Archivio','secondary',()=>switchTab(false)),toolsTab=control('Manutenzione','secondary',()=>switchTab(true));tabs.append(archiveTab,toolsTab);
+  function switchTab(maintenance){archive.hidden=maintenance;profileDetails.hidden=maintenance;advanced.hidden=!maintenance;advanced.open=maintenance;archiveTab.setAttribute('aria-pressed',String(!maintenance));toolsTab.setAttribute('aria-pressed',String(maintenance))}
+  panel.replaceChildren(tabs,archive,status,profileDetails,advanced);switchTab(false);
 }
 const offlineIndicator=item('span','offline-indicator','Offline');offlineIndicator.hidden=navigator.onLine;document.querySelector('.viewer-actions').append(offlineIndicator);for(const event of ['online','offline'])window.addEventListener(event,()=>{offlineIndicator.hidden=navigator.onLine});
 let syncBusy=false;
