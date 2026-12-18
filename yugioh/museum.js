@@ -39,7 +39,7 @@ const Museum = (() => {
       ["Gagagigo","La forma con il nome semplice.",c=>[c.name,c.englishName].some(n=>/^gagagigo$/i.test(n||""))],
       ["Forme Giga e Gogiga","Carte con nomi che richiamano Giga o Gogiga insieme a Gagagigo.",named(/(?:giga|gogiga)\s+gagagigo/i)],
       ["Altre forme","Altri nomi che contengono Gagagigo.",c=>named(/gagagigo/i)(c)&&![c.name,c.englishName].some(n=>/^gagagigo$/i.test(n||""))&&!named(/(?:giga|gogiga)\s+gagagigo/i)(c)],
-      ["Incontri e apparizioni","Tre tavole in cui la fonte comunitaria segnala Gagagigo o una sua forma: Eria, Subspace Battle e Oath of Companionship.",named(/familiar-possessed\s*-\s*eria|subspace battle|oath of companionship/i)]
+      ["Incontri e apparizioni","Carte disponibili nel catalogo le cui illustrazioni sono associate a Gagagigo dalle fonti comunitarie.",named(/familiar-possessed\s*-\s*eria|subspace battle|oath of companionship/i)]
     ]}
   ];
   const visualLinks=[
