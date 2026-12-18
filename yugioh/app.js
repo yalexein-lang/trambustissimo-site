@@ -1989,6 +1989,17 @@ function quantityControl(group, card, restoreFocus = false) {
 function marketEstimate(card){const key=(card.englishName||card.name).toLowerCase().trim();const q=window.cardmarketSnapshot?.cards[key];return q&&Number.isFinite(q[1])?q[1]:null;}
 function marketEuro(value){return new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(value);}
 function collectionEstimate(cards,total=cards.length){const quotes=cards.map(marketEstimate).filter(v=>v!==null);return {value:quotes.reduce((a,b)=>a+b,0),covered:quotes.length,total};}
+function showCollectionMarket(group){
+  const panel=item('div','market-panel collection-market-dashboard'),data=window.cardmarketSnapshot;
+  const counts=new Map();for(const id of group.cards){const key=String(id);counts.set(key,(counts.get(key)||0)+1)}
+  const rows=[...counts].map(([id,quantity])=>{const card=catalog?.byId.get(id);const q=card&&data?.cards[(card.englishName||card.name).toLowerCase().trim()];return {card,id,quantity,q}});
+  const quoted=rows.filter(r=>Number.isFinite(r.q?.[1])),covered=quoted.reduce((s,r)=>s+r.quantity,0),sum=i=>quoted.reduce((s,r)=>s+(Number.isFinite(r.q[i])?r.q[i]*r.quantity:0),0);
+  const metrics=item('div','market-metrics');metrics.append(marketMetric('Trend minimo',covered?marketEuro(sum(1)):'—','Stima per nome'),marketMetric('Trend massimo',covered?marketEuro(sum(2)):'—','Versioni differenti'),marketMetric('Copertura',covered+' / '+group.cards.length,'Copie quotate'));
+  panel.append(metrics,item('p','market-source','Cardmarket · '+(data?.date||'Data non disponibile')+' · edizioni, condizioni e lingue non verificate. Quantità basate sulle voci del gruppo.'));
+  const filter=item('input');filter.type='search';filter.placeholder='Cerca una carta nel gruppo';const order=item('select');for(const [v,t] of [['value','Valore totale decrescente'],['unit','Prezzo unitario decrescente'],['name','Nome A–Z'],['missing','Prezzi mancanti']])order.append(new Option(t,v));const tools=item('div','collection-market-tools');tools.append(filter,order);const list=item('div','collection-market-rows');panel.append(tools,list);
+  function render(){const term=filter.value.trim().toLowerCase();const value=r=>Number.isFinite(r.q?.[1])?r.q[1]:-1;const filtered=rows.filter(r=>(r.card?.name||r.id).toLowerCase().includes(term)&& (order.value!=='missing'||value(r)<0));filtered.sort((a,b)=>order.value==='name'?(a.card?.name||a.id).localeCompare(b.card?.name||b.id,'it'):order.value==='unit'?value(b)-value(a):value(b)*b.quantity-value(a)*a.quantity);list.replaceChildren();for(const r of filtered){const row=item('div','collection-market-row'),name=item('div');name.append(item('strong','',r.card?.name||r.id),item('small','',r.quantity+' copie · '+(value(r)<0?'Prezzo non disponibile':marketEuro(value(r))+' / carta')));row.append(name,item('strong','',value(r)<0?'—':marketEuro(value(r)*r.quantity)));if(r.card){const link=item('a','','Cardmarket ↗');link.href='https://www.cardmarket.com/it/YuGiOh/Products/Search?searchString='+encodeURIComponent(r.card.englishName||r.card.name);link.target='_blank';link.rel='noopener noreferrer';row.append(link)}list.append(row)}if(!filtered.length)list.append(item('p','result-count','Nessuna carta corrispondente.'))}
+  filter.oninput=render;order.onchange=render;render();openDialog('Valutazione · '+group.name,panel);
+}
 function openCollectionGrid(group,restore=0,focusIndex=null) {
   const cards=group.cards.map(id=>catalog?.byId.get(String(id))).filter(Boolean);
   const section=select('#binder-page'),heading=item('header','binder-heading'),grid=item('div','result-grid collection-gallery');
@@ -2054,7 +2065,7 @@ function renderCollections() {
     const open = index => {setDeck(cards, group.name, index, { kind: isDeck ? "deck" : "collection" });select('#binder-return')?.remove();const gridButton=control('▦ Griglia','edition-button',()=>openCollectionGrid(group,0,position));gridButton.id='binder-return';gridButton.title='Visualizza tutte le carte del mazzo o della collezione';select('.edition-bar').prepend(gridButton);};
     const actions = item("div", "collection-actions");
     if (cards.length) actions.append(control(isDeck ? "Sfoglia mazzo" : "Sfoglia", "secondary", () => open(0)));
-    if(cards.length)actions.append(control("Vista griglia","secondary collection-grid-action",()=>openCollectionGrid(group)));
+    if(cards.length)actions.append(control("Vista griglia","secondary collection-grid-action",()=>openCollectionGrid(group)),control("Valutazione","secondary",()=>showCollectionMarket(group)));
     if(!isDeck)actions.append(control("Raccoglitore","secondary",()=>openBinder(group)));
     actions.append(control("Rinomina", "secondary", () =>
       openDialog(isDeck ? "Rinomina mazzo" : "Rinomina collezione", collectionForm({ group }))));
