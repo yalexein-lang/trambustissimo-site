@@ -127,3 +127,14 @@
 .museum-detail-cover{display:flex;justify-content:center;gap:8px;padding:16px;background:linear-gradient(120deg,#30271e,#17171b);border:1px solid var(--edge);border-radius:12px;margin:12px 0}
 .museum-detail-cover img{width:min(18%,110px);aspect-ratio:.688;object-fit:contain;align-self:center;min-width:0}
 @media(max-width:600px){.museum-hero{display:block}.museum-hero-metrics{margin-top:12px;justify-content:space-between;gap:8px}.museum-hero-metrics strong{font-size:1.3rem}.museum-detail-cover{padding:8px;gap:4px}}
+
+#museum .museum-italian-face{width:100%;height:auto;aspect-ratio:.688;margin:0;overflow:hidden;pointer-events:none;position:relative;flex-shrink:0}
+#museum .museum-italian-face .foil{display:none}
+body[data-face-language="original"] #museum .museum-italian-face .face-text:not([hidden]){display:block}
+#museum .museum-italian-face:has(.face-text[hidden]) .card-print{visibility:hidden}
+#museum .museum-italian-face .card-print{width:100%;height:100%;object-fit:contain;filter:none}
+#museum .museum-preview>.museum-italian-face{width:30%;max-width:110px}
+#museum .museum-detail-cover>.museum-italian-face{width:min(18%,110px)}
+#museum .museum-thumb{width:40px;flex-shrink:0}
+#museum .atlas-focus>.museum-thumb{width:85px}
+#museum .museum-gridcard .museum-italian-face{height:100%}

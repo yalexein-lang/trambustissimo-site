@@ -1529,7 +1529,7 @@ const Museum = (() => {
   function gridZoom(grid,root){
     let gesture=null,suppress=0,wheel=0;
     const current=()=>cardColumns||getComputedStyle(grid).gridTemplateColumns.split(" ").length||2;
-    const apply=()=>{if(cardColumns)grid.style.setProperty("--museum-columns",cardColumns);for(const img of grid.querySelectorAll("img[data-full]"))if(current()<=2&&img.dataset.full&&img.src!==img.dataset.full)img.src=img.dataset.full};
+    const apply=()=>{if(cardColumns)grid.style.setProperty("--museum-columns",cardColumns);};
     const resize=(n,anchor)=>{const top=anchor?.getBoundingClientRect().top;cardColumns=Math.max(1,Math.min(8,n));apply();if(anchor)root.scrollTop+=anchor.getBoundingClientRect().top-top;try{localStorage.setItem("duello-museum-columns",String(cardColumns))}catch{}};
     const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
     const anchor=(x,y)=>document.elementFromPoint(x,y)?.closest(".museum-gridcard")||[...grid.children].sort((a,b)=>Math.abs(a.getBoundingClientRect().top-y)-Math.abs(b.getBoundingClientRect().top-y))[0];
@@ -1567,6 +1567,7 @@ const Museum = (() => {
     const body=el("div");content.append(body);
     toolbar.append(input);
     const sources=el("footer","museum-sources");sources.append(el("span","","Fonti: metadati del catalogo YGOPRODeck. Le mostre esplorative sono selezioni editoriali, non ricostruzioni ufficiali."),link("Database ufficiale TCG","https://www.db.yugioh-card.com/yugiohdb/?request_locale=it"));root.append(sources);
+    function italianFace(c,small=false){return actions.face(c,small)}
     function showCards(title,description,cards){
       body.append(el("h2","museum-title",title));if(description)body.append(el("p","museum-note",description));
       const matches=cards.filter(c=>norm([c.name,c.englishName,c.archetype,c.id].join(" ")).includes(norm(filter)));
@@ -1576,14 +1577,14 @@ const Museum = (() => {
       body.append(tools);
       if(cardLayout==="carousel"&&matches.length){
         const track=el("div","museum-cardcarousel");body.append(track);
-        for(const [i,c] of matches.slice(0,limit).entries()){const b=button("",()=>actions.open(matches,title,i),"museum-gridcard");b.setAttribute("aria-label",c.name);if(c.thumbnail){const img=el("img");img.src=c.printImages?.[0]?.print||c.thumbnail;img.alt=c.name;img.loading="lazy";b.append(img)}else b.append(el("span","",c.name));track.append(b)}
+        for(const [i,c] of matches.slice(0,limit).entries()){const b=button("",()=>actions.open(matches,title,i),"museum-gridcard");b.setAttribute("aria-label",c.name);b.append(italianFace(c));track.append(b)}
         carouselControls(track,tools);if(matches.length>limit)body.append(button("Mostra altre carte",()=>{const left=track.scrollLeft;limit+=60;paint();body.querySelector(".museum-cardcarousel").scrollLeft=left}));return;
       }
       if(cardLayout==="grid"&&matches.length){
         const grid=el("div","museum-imagegrid");body.append(grid);
         for(const [i,c] of matches.slice(0,limit).entries()){
           const b=button("",()=>actions.open(matches,title,i),"museum-gridcard");b.setAttribute("aria-label",c.name);b.title=c.name;
-          if(c.thumbnail){const img=el("img");img.src=c.thumbnail;img.dataset.full=c.printImages?.[0]?.print||"";img.alt=c.name;img.loading="lazy";b.append(img)}else b.append(el("span","",c.name));
+          b.append(italianFace(c));
           grid.append(b);
         }
         const resize=gridZoom(grid,root);
@@ -1595,7 +1596,7 @@ const Museum = (() => {
         const row=el("div","museum-cardrow"),main=button(c.name,()=>actions.open(matches,title,i),"museum-cardname");
         const info=el("span","museum-cardmeta",[c.releaseDate||"Data non disponibile",c.firstSet,c.archetype].filter(Boolean).join(" · "));
         const identity=el("div","museum-cardidentity");
-        if(c.thumbnail){const image=el("img","museum-thumb");image.src=c.thumbnail;image.alt="";image.loading="lazy";identity.append(image)}
+        if(c.thumbnail){const wrap=el("div","museum-thumb");wrap.append(italianFace(c,true));identity.append(wrap)}
         identity.append(main);const rowActions=el("div","museum-row-actions");rowActions.append(button("Relazioni",()=>reset("atlas",String(c.id)),"secondary"));if(c.source)rowActions.append(link("Scheda ufficiale",c.source));row.append(identity,info,rowActions);list.append(row);
       }
       if(!matches.length)list.append(el("p","museum-empty","Nessuna carta corrispondente."));
@@ -1621,13 +1622,13 @@ const Museum = (() => {
     }
     function tile(title,subtitle,count,click,kind,cards=[]){
       const b=button("",click,"museum-tile");if(kind)b.append(el("span","museum-category",kind));
-      const previews=el("div","museum-preview");for(const c of cards.filter(c=>c.thumbnail).slice(0,3)){const image=el("img");image.src=c.thumbnail;image.alt="";image.loading="lazy";previews.append(image)}if(previews.children.length)b.append(previews);
+      const previews=el("div","museum-preview");for(const c of cards.filter(c=>c.thumbnail).slice(0,3)){previews.append(italianFace(c,true))}if(previews.children.length)b.append(previews);
       b.append(el("h3","",title),el("p","",subtitle.replace(/\s*(?:Fonte(?: ufficiale)?|Profili ufficiali):\s*https?:\/\/\S+/gi,"")),el("span","museum-count",count));return b;
     }
     const unique=cards=>[...new Map(cards.map(c=>[c.id,c])).values()];
     function relationTile(c){
       const b=button("",()=>reset("atlas",String(c.id)),"atlas-card");
-      if(c.thumbnail){const img=el("img");img.src=c.thumbnail;img.alt="";img.loading="lazy";b.append(img)}
+      if(c.thumbnail){const wrap=el("div","museum-thumb");wrap.append(italianFace(c,true));b.append(wrap)}
       const text=el("span","atlas-cardtext");text.append(el("strong","",c.name),el("small","",[c.archetype,c.releaseDate].filter(Boolean).join(" · ")));b.append(text);return b;
     }
     function showAtlas(){
@@ -1641,7 +1642,7 @@ const Museum = (() => {
         return;
       }
       const head=el("header","atlas-focus");
-      if(card.thumbnail){const image=el("img");image.src=card.thumbnail;image.alt="";head.append(image)}
+      if(card.thumbnail){const wrap=el("div","museum-thumb");wrap.append(italianFace(card,true));head.append(wrap)}
       const info=el("div");info.append(el("h2","museum-title",card.name),el("p","museum-note",[card.releaseDate||"Data non documentata",card.archetype,card.firstSet].filter(Boolean).join(" · ")));
       const actionsEl=el("div","museum-actions");actionsEl.append(button("Apri carta",()=>actions.open([card],card.name,0)));if(card.source)actionsEl.append(link("Fonte ufficiale",card.source));info.append(actionsEl);head.append(info);body.append(head);
       for(const group of d.relations.groups(card)){
@@ -1663,7 +1664,7 @@ const Museum = (() => {
       }
       if(chNo!==undefined&&path.chapters[Number(chNo)]){const ch=path.chapters[Number(chNo)],nav=el("div","museum-actions");nav.append(button("← "+path.name,()=>reset("journeys",path.id)));if(Number(chNo)>0)nav.append(button("Capitolo precedente",()=>reset("journeys",path.id+"/"+(Number(chNo)-1))));if(Number(chNo)<path.chapters.length-1)nav.append(button("Capitolo successivo",()=>reset("journeys",path.id+"/"+(Number(chNo)+1))));if(path.source)nav.append(link(path.sourceLabel||"Riferimento ufficiale",path.source));body.append(nav);if(!ch.cards.length){body.append(el("h2","museum-title",ch.name),el("p","museum-note",ch.description),el("p","museum-empty","Le carte di questo capitolo non sono presenti nel catalogo disponibile. Consulta la fonte del percorso per approfondire."));return}showCards(ch.name,ch.description,ch.cards);return}
       const cards=unique(path.chapters.flatMap(ch=>ch.cards));
-      const cover=el("div","museum-detail-cover");for(const c of cards.filter(c=>c.thumbnail).slice(0,5)){const img=el("img");img.src=c.thumbnail;img.alt=c.name;img.loading="lazy";cover.append(img)}if(cover.children.length)body.append(cover);
+      const cover=el("div","museum-detail-cover");for(const c of cards.filter(c=>c.thumbnail).slice(0,5)){cover.append(italianFace(c,true))}if(cover.children.length)body.append(cover);
       const related=d.shows.find(s=>s.journey===path.id);if(related)body.append(button("Esplora la mostra completa",()=>reset("shows",related.id)));
       body.append(el("h2","museum-title",path.name),el("p","museum-note",path.description));
       const tools=el("div","museum-actions");tools.append(el("span","",num(cards.length)+" carte distinte"));if(cards.length)tools.append(button("Salva tutto il percorso",()=>actions.save(cards,path.name),"primary"));if(path.source)tools.append(link(path.sourceLabel||"Riferimento ufficiale",path.source));body.append(tools);
