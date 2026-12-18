@@ -230,7 +230,9 @@ const Catalog = (() => {
     if (!response.ok) throw new Error("HTTP " + response.status);
     const payload = await response.json();
     if (!Array.isArray(payload.data) || !payload.data.length) throw new Error("Catalogo vuoto");
-    const cards = payload.data.map(raw => fromApi(raw, expansionMetadata));
+    let extra=[];try{const r=await fetch("catalog-italian-extra.json",{signal:AbortSignal.timeout(8000)});if(r.ok)extra=await r.json()}catch{}
+    const known=new Set(payload.data.map(raw=>String(raw.id)));
+    const cards = [...payload.data,...extra.filter(raw=>!known.has(String(raw.id)))].map(raw => fromApi(raw, expansionMetadata));
     const setNames = new Set(cards.flatMap(card => card.editions.map(edition => edition.set)).filter(Boolean));
     const expansionOptions = [...setNames].sort((a, b) => a.localeCompare(b, "it")).map(name => ({
       name, code: expansionMetadata.get(name)?.code || "", date: expansionMetadata.get(name)?.date || "", image: expansionMetadata.get(name)?.image || ""
