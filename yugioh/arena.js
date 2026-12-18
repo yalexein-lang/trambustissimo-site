@@ -54,6 +54,7 @@ const Arena = (()=>{
       ['duel', 'Multigiocatore']
     ]);
     function chooseMode(route) {
+      table.hidden = false;
       if (table.dataset.route !== route) {
         frameSizeObserver?.disconnect();
         const frame = el('iframe', 'arena-duel-frame');
@@ -70,13 +71,14 @@ const Arena = (()=>{
           }, destination.origin);
         };
         frame.addEventListener('load', sendSize);
-        frame.src = destination.href;
         table.replaceChildren(frame);
+        destination.searchParams.set('arenaWidth', String(frame.clientWidth));
+        destination.searchParams.set('arenaHeight', String(frame.clientHeight));
+        frame.src = destination.href;
         frameSizeObserver = new ResizeObserver(sendSize);
         frameSizeObserver.observe(frame);
         table.dataset.route = route;
       }
-      table.hidden = false;
       table.firstElementChild.focus();
       for (const [mode, control] of modeButtons) {
         control.setAttribute('aria-pressed', String(mode === route));
