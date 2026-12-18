@@ -1774,9 +1774,10 @@ function searchFilterPanel(count){
   refreshSearchFacets=base=>{chips.replaceChildren();for(const [k,v] of Object.entries(searchAdvanced)){const e=fields.get(k);for(const value of Array.isArray(v)?v:[v]){const label=e?.parentElement.querySelector('span')?.textContent||k;const name=[...(e?.options||[])].find(o=>o.value===value)?.dataset.label||value;chips.append(control(label+': '+name+' ×','secondary',()=>{if(e.multiple){for(const o of e.options)if(o.value===value)o.selected=false}else e.value='';update()}))}}chips.hidden=!chips.childElementCount;if(!panel.open)return;for(const [k,{el,values}] of facets){const f={...searchAdvanced};delete f[k];const counts=new Map();for(const c of applySearchAdvanced(base,f)){const vals=k==='expansion'||k==='printRarity'?c.editions.filter(e=>(!rarityFilter||e.group===rarityFilter)&&(!f.expansion||[f.expansion].flat().includes(e.set))&&(!f.printRarity||[f.printRarity].flat().includes(e.name))).map(e=>k==='expansion'?e.set:e.name):k==='category'?c.category:[c[k]];for(const v of new Set(vals))counts.set(v,(counts.get(v)||0)+1)}for(let i=0;i<values.length;i++){const [v,t]=values[i],o=el.options[i];o.dataset.label=t;o.textContent=t+' ('+(counts.get(v)||0)+')'}}};
   for(const [k,{el,values}] of facets){
     const wrap=el.parentElement,menu=item('details','facet-menu'),summary=item('summary','','Tutti'),list=item('div','facet-options'),search=item('input');search.type='search';search.placeholder='Cerca opzione…';menu.append(summary,search,list);wrap.after(menu);menu.prepend(wrap.querySelector('span'));wrap.hidden=true;
+    const exclude=item('select');exclude.append(new Option('Includi selezione',''),new Option('Escludi selezione','not'));fields.set('not_'+k,exclude);menu.insertBefore(exclude,search);exclude.addEventListener('change',update);
     const rows=values.map(([v,t],i)=>{const label=item('label'),check=item('input'),caption=item('span','',t);check.type='checkbox';check.addEventListener('change',()=>{el.options[i].selected=check.checked;update()});label.append(check,caption);list.append(label);return {label,check,caption,t,i}});
     search.addEventListener('input',()=>{for(const r of rows)r.label.hidden=!Catalog.normalize(r.t).includes(Catalog.normalize(search.value))});
-    const sync=()=>{let n=0;for(const r of rows){const o=el.options[r.i];r.check.checked=o.selected;r.caption.textContent=o.textContent;if(o.selected)n++}summary.textContent=n?n+' selezionati':'Tutti'};
+    const sync=()=>{let n=0;for(const r of rows){const o=el.options[r.i];r.check.checked=o.selected;r.caption.textContent=o.textContent;if(o.selected)n++}summary.textContent=n?n+(exclude.value==='not'?' esclusi':' selezionati'):'Tutti'};
     const previous=refreshSearchFacets;refreshSearchFacets=base=>{previous(base);sync()};sync();
   }
   const sections=[['Classificazione',['attribute','detailType','archetype','frame','race','category','pendulum','translation']],['Statistiche',['atk','def','sortLevel','link','scale']],['Stampe e mercato',['expansion','printRarity','price','year','prints','sets','quote','art']],['Collezione ed effetti',['ownership','effect']]];
@@ -1786,10 +1787,12 @@ function searchFilterPanel(count){
 }
 function applySearchAdvanced(cards,f=searchAdvanced){
   if(!Object.keys(f).length)return cards;
-  const has=(k,v)=>!f[k]||[f[k]].flat().includes(v);
+  const has=(k,v)=>!f[k]||([f[k]].flat().includes(v)!==(f['not_'+k]==='not'));
   const owned=new Set(collections.filter(g=>g.kind!=='deck').flatMap(g=>g.cards.map(String))),wish=marketWishes();
-  return cards.filter(c=>{for(const k of ['attribute','detailType','archetype','frame','race'])if(!has(k,c[k]))return false;if((f.expansion||f.printRarity)&&!c.editions.some(e=>has('expansion',e.set)&&has('printRarity',e.name)&&(!rarityFilter||e.group===rarityFilter)))return false;
-    if(f.category&&!c.category.some(v=>has('category',v))||f.pendulum&&c.pendulum!==(f.pendulum==='yes'))return false;
+  return cards.filter(c=>{for(const k of ['attribute','detailType','archetype','frame','race'])if(!has(k,c[k]))return false;
+    for(const [k,prop] of [['expansion','set'],['printRarity','name']])if(f[k]&&f['not_'+k]==='not'&&c.editions.some(e=>[f[k]].flat().includes(e[prop])))return false;
+    if((f.expansion&&f.not_expansion!=='not'||f.printRarity&&f.not_printRarity!=='not')&&!c.editions.some(e=>has('expansion',e.set)&&has('printRarity',e.name)&&(!rarityFilter||e.group===rarityFilter)))return false;
+    if(f.category&&(c.category.some(v=>[f.category].flat().includes(v))===(f.not_category==='not'))||f.pendulum&&c.pendulum!==(f.pendulum==='yes'))return false;
     if(f.effect&&!Catalog.normalize(c.description||'').includes(Catalog.normalize(f.effect)))return false;
     if(f.translation){const distinct=!!c.englishName&&c.name!==c.englishName;if(distinct!==(f.translation==='translated'))return false}
     if(f.quote&&(marketEstimate(c)!==null)!==(f.quote==='yes'))return false;
