@@ -1,7 +1,8 @@
-/* External-client handoff and a local, manually maintained match journal. */
+/* Self-hosted duel client and local match journal. */
 const Arena = (()=>{
-  const key='arena-journal-v1', outcomes={win:'Vittoria',loss:'Sconfitta',draw:'Pareggio'}, clients={omega:'YGO Omega',edo:'EDOPro',book:'Duelingbook',master:'Master Duel',table:'Tavolo / altro'};
-  let selected='', filter='', client='omega', mode='play';
+  const key='arena-journal-v1', outcomes={win:'Vittoria',loss:'Sconfitta',draw:'Pareggio'}, clients={omega:'YGO Omega',edo:'EDOPro',nexus:'Dueling Nexus',book:'Duelingbook',master:'Master Duel',table:'Tavolo / altro'};
+  let selected='', filter='', client='omega', mode='duel';
+  let controls, table;
   const el=(tag,cls='',str='')=>{const n=document.createElement(tag);if(cls)n.className=cls;if(str)n.textContent=str;return n};
   const button=(str,fn,cls='secondary')=>{const n=el('button',cls,str);n.type='button';n.onclick=fn;return n};
   const link=(str,url)=>{const a=el('a','arena-link',str);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
@@ -10,10 +11,86 @@ const Arena = (()=>{
   function stats(entries){const win=entries.filter(e=>e.result==='win').length,loss=entries.filter(e=>e.result==='loss').length,draw=entries.filter(e=>e.result==='draw').length;return {win,loss,draw,total:entries.length,rate:win+loss?Math.round(100*win/(win+loss)):null}}
   function omegaURL(code){const url=new URL('https://omega.duelistsunite.org/deck-builder');url.searchParams.set('copy','');url.searchParams.set('d',code);return url.href}
   function selectField(label,values,current){const field=el('label','arena-field'),s=el('select');field.append(el('span','',label),s);for(const [id,name] of values){const o=el('option','',name);o.value=id;s.append(o)}s.value=current;return {field,input:s}}
+  function duelService() {
+    const config = document.querySelector('meta[name="duello-arena-service"]')?.content.trim();
+    const local = ['127.0.0.1', 'localhost'].includes(location.hostname);
+    if (!config) return local ? 'http://127.0.0.1:5185/millenniumarena/' : '';
+    try {
+      const url = new URL(config, location.origin);
+      if (url.username || url.password || url.search || url.hash) return '';
+      const sameOrigin = url.origin === location.origin && ['https:', 'http:'].includes(url.protocol);
+      const hosted = url.protocol === 'https:' &&
+        ['arena.trambustissimo.com', 'arena.alessandroguardascione.com'].includes(url.host);
+      const localService = local && url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname);
+      if (sameOrigin || hosted || localService) {
+        if (!url.pathname.endsWith('/')) url.pathname += '/';
+        return url.href;
+      }
+    } catch {}
+    return '';
+  }
+  function renderDuel(root, decks, api) {
+    const service = duelService();
+    const panel = el('section', 'arena-panel arena-duel-panel');
+    root.append(panel);
+    if (!service) {
+      panel.append(el('h2', '', 'Duelli Yu-Gi-Oh!'),
+        el('p', 'arena-status', 'Il servizio duelli di Duello Teca non è ancora attivo.'));
+      return;
+    }
+
+    const tools = el('div', 'arena-deck');
+    const picker = selectField('Mazzo da esportare', decks.length ? decks.map(d => [d.id, d.name]) : [['', 'Nessun mazzo']], selected);
+    let deck = decks.find(d => d.id === selected);
+    const download = button('Esporta YDK', () => api.exportYdk(deck));
+    download.disabled = !deck?.cards.length;
+    picker.input.onchange = () => {
+      selected = picker.input.value;
+      deck = decks.find(d => d.id === selected);
+      download.disabled = !deck?.cards.length;
+    };
+    const modes = new Map([
+      ['allenamento', 'Contro il bot'],
+      ['duel', 'Multigiocatore']
+    ]);
+    function chooseMode(route) {
+      if (table.dataset.route !== route) {
+        const frame = el('iframe', 'arena-duel-frame');
+        frame.title = 'Tavolo di Duello Teca';
+        frame.referrerPolicy = 'same-origin';
+        frame.allow = 'fullscreen';
+        frame.src = new URL(route, service).href;
+        table.replaceChildren(frame);
+        table.dataset.route = route;
+      }
+      table.hidden = false;
+      table.firstElementChild.focus();
+      for (const [mode, control] of modeButtons) {
+        control.setAttribute('aria-pressed', String(mode === route));
+      }
+    }
+    const modeButtons = Array.from(modes, ([route, label]) => {
+      const control = button(label, () => chooseMode(route), 'secondary');
+      control.setAttribute('aria-pressed', String(table.dataset.route === route));
+      return [route, control];
+    });
+    tools.append(...modeButtons.map(([,control]) => control), picker.field, download);
+    panel.append(tools);
+  }
   function render(root,decks,api){
-    if(!root)return;root.replaceChildren();if(!decks.some(d=>d.id===selected))selected=decks[0]?.id||'';
+    if(!root)return;
+    if (controls?.parentElement !== root) {
+      controls = el('div');
+      table = el('div', 'arena-duel-table');
+      table.hidden = true;
+      root.replaceChildren(controls, table);
+    }
+    table.hidden = mode !== 'duel' || !table.firstElementChild;
+    root = controls;
+    root.replaceChildren();if(!decks.some(d=>d.id===selected))selected=decks[0]?.id||'';
     const hero=el('header','arena-hero'),heading=el('div');heading.append(el('h1','','Arena'));const nav=el('div','arena-actions');nav.append(button('Mazzi',api.back),button('Laboratorio',api.lab));hero.append(heading,nav);root.append(hero);
-    const tabs=el('div','front-tabs');for(const [id,title] of [['play','Frontiere · Locale'],['online','Frontiere · Online'],['clients','Simulatori Yu-Gi-Oh!']]){const b=button(title,()=>{mode=id;render(root,decks,api)});b.setAttribute('aria-pressed',String(mode===id));tabs.append(b)}root.append(tabs);
+    const tabs=el('div','front-tabs arena-tabs');for(const [id,title] of [['duel','Duelli Yu-Gi-Oh!'],['clients','Simulatori e registro'],['play','Frontiere · Locale'],['online','Frontiere · Online']]){const b=button(title,()=>{mode=id;render(root.parentElement,decks,api)});b.setAttribute('aria-pressed',String(mode===id));tabs.append(b)}root.append(tabs);
+    if(mode==='duel'){renderDuel(root,decks,api);return}
     if(mode==='play'){const host=el('div','front-game');root.append(host);Frontiere.render(host);return}
     if(mode==='online'){const host=el('div','front-game');root.append(host);FrontiereOnline.render(host);return}
     const panel=el('section','arena-panel'),deckPicker=selectField('Mazzo attivo',decks.length?decks.map(d=>[d.id,d.name]):[['','Nessun mazzo']],selected),deck=decks.find(d=>d.id===selected),notice=el('p','arena-status');notice.setAttribute('role','status');deckPicker.input.onchange=()=>{selected=deckPicker.input.value;render(root,decks,api)};
