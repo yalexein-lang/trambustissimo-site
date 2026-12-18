@@ -2,7 +2,7 @@
 const Arena = (()=>{
   const key='arena-journal-v1', outcomes={win:'Vittoria',loss:'Sconfitta',draw:'Pareggio'}, clients={omega:'YGO Omega',edo:'EDOPro',nexus:'Dueling Nexus',book:'Duelingbook',master:'Master Duel',table:'Tavolo / altro'};
   let selected='', filter='', client='omega', mode='duel';
-  let controls, table;
+  let controls, table, frameSizeObserver;
   const el=(tag,cls='',str='')=>{const n=document.createElement(tag);if(cls)n.className=cls;if(str)n.textContent=str;return n};
   const button=(str,fn,cls='secondary')=>{const n=el('button',cls,str);n.type='button';n.onclick=fn;return n};
   const link=(str,url)=>{const a=el('a','arena-link',str);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
@@ -55,12 +55,25 @@ const Arena = (()=>{
     ]);
     function chooseMode(route) {
       if (table.dataset.route !== route) {
+        frameSizeObserver?.disconnect();
         const frame = el('iframe', 'arena-duel-frame');
         frame.title = 'Tavolo di Duello Teca';
         frame.referrerPolicy = 'same-origin';
         frame.allow = 'fullscreen';
-        frame.src = new URL(route, service).href;
+        const destination = new URL(route, service);
+        const sendSize = () => {
+          if (!frame.clientWidth || !frame.clientHeight) return;
+          frame.contentWindow?.postMessage({
+            type: 'duello-arena.viewport',
+            width: frame.clientWidth,
+            height: frame.clientHeight
+          }, destination.origin);
+        };
+        frame.addEventListener('load', sendSize);
+        frame.src = destination.href;
         table.replaceChildren(frame);
+        frameSizeObserver = new ResizeObserver(sendSize);
+        frameSizeObserver.observe(frame);
         table.dataset.route = route;
       }
       table.hidden = false;
