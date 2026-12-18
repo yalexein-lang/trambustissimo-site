@@ -128,6 +128,15 @@ svg { inline-size: 20px; block-size: 20px; fill: none; stroke: currentColor; str
 #collectors .collector-directory-tools select:disabled{opacity:.45}
 #collectors .collector-card strong{letter-spacing:.01em}
 #collectors .collector-card small{display:block;margin-top:4px;font-variant-numeric:tabular-nums}
+#collectors .collector-card small[hidden]{display:none}
+#collectors .collector-avatar{background:linear-gradient(145deg,hsl(var(--avatar-hue,40) 30% 34%),hsl(var(--avatar-hue,40) 23% 17%));color:#f5eee2;border-color:#ffffff20;box-shadow:inset 0 1px 2px #ffffff18}
+#collectors .collector-card{min-height:84px;align-items:flex-start;padding:11px 10px}
+#collectors .collector-card>.collector-avatar{margin-top:2px;flex-basis:40px;height:40px}
+#collectors .collector-card>div{flex:1}
+#collectors .collector-card-metrics{display:flex;gap:5px;margin-top:6px;flex-wrap:wrap}
+#collectors .collector-card-metrics>span{display:flex;align-items:center;gap:4px;padding:3px 6px;background:#10101480;border:1px solid #ffffff0e;border-radius:4px;font-size:10px;color:var(--muted)}
+#collectors .collector-card-metrics b{color:var(--gold);font-size:11px;font-variant-numeric:tabular-nums}
+#collectors .collector-card .collector-arrow{align-self:center}
 #collectors .collector-profile-tabs button{transition:background .12s,border-color .12s}
 #collectors .collector-profile-tabs button:hover{background:#ffffff08}
 @media(max-width:600px){#collectors .collector-directory-tools{flex-direction:column;align-items:flex-end;gap:3px}#collectors .collector-directory-tools select{max-width:120px}}
