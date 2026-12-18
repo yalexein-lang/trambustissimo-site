@@ -119,6 +119,22 @@ svg { inline-size: 20px; block-size: 20px; fill: none; stroke: currentColor; str
 #collectors .collector-tab-panel>summary{display:none}
 #collectors .collector-profile-actions{display:flex;align-items:center;gap:8px;margin-top:5px}
 #collectors .collector-profile-actions a,#collectors .collector-profile-actions button{font-size:10px;color:var(--gold);background:transparent;border:1px solid #c5a16c35;border-radius:5px;padding:3px 6px;text-decoration:none}
+#collectors .collector-directory-heading:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 2px 12px}
+#collectors .collector-directory-heading>div{display:grid;gap:3px}
+#collectors .collector-directory-heading strong{font-size:16px;letter-spacing:-.02em;color:var(--text)}
+#collectors .collector-directory-heading small,#collectors .collector-directory-count{font-size:11px;color:var(--muted)}
+#collectors .collector-search-wrap{display:flex;align-items:center;gap:6px;min-width:120px;max-width:320px;flex:1;background:#101014;border:1px solid #ffffff20;border-radius:6px;padding:0 7px}
+#collectors .collector-search-wrap span{font-size:20px;line-height:1;color:var(--gold)}
+#collectors .collector-search-wrap input:not([type=range]){background:none;border:0;min-width:0;width:100%;padding-left:0;outline:none}
+#collectors .collector-search-wrap:focus-within{border-color:#c5a16c90}
+#collectors .collector-card{position:relative;overflow:hidden;background:linear-gradient(125deg,#28252a,#19191e 70%)}
+#collectors .collector-card:before{content:'';position:absolute;inset:10px auto 10px 0;width:2px;background:#c5a16c55;border-radius:2px}
+#collectors .collector-card:hover:before{background:#e5c58e}
+#collectors .collector-card:hover .collector-arrow{transform:translateX(2px);opacity:1}
+#collectors .collector-arrow{transition:transform .15s,opacity .15s}
+#collectors .collector-content>.secondary{display:block;margin:12px auto}
+#collectors .collector-content>.secondary[hidden]{display:none}
+@media(max-width:600px){#collectors .collector-directory-heading{padding:5px 2px 8px}#collectors .collector-search-wrap{max-width:none}#collectors .collector-directory{grid-template-columns:1fr}}
 #collectors .collector-card-grid .card-print{filter:none}
 #collectors details>summary{font-size:13px;font-weight:600;color:var(--gold);padding:3px}
 @media(max-width:600px){#collectors .collector-card-grid{grid-template-columns:repeat(auto-fill,minmax(95px,1fr));gap:5px}}
