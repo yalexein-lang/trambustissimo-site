@@ -92,6 +92,26 @@ svg { inline-size: 20px; block-size: 20px; fill: none; stroke: currentColor; str
 #collectors .collector-deck-grid .foil{display:none}
 #collectors .collector-deck-grid .card-print{filter:none}
 .collector-pagination{display:flex;align-items:center;justify-content:center;gap:12px;font-size:12px;color:var(--gold);font-variant-numeric:tabular-nums}.collector-pagination button{width:30px;height:30px;border:1px solid #ffffff20;background:#151519;border-radius:6px;color:var(--gold)}.collector-pagination button:disabled{opacity:.3}
+#collectors .collector-toolbar{gap:5px;padding:5px 8px;margin-bottom:8px;background:linear-gradient(110deg,#25232a,#17171c);box-shadow:0 3px 12px #0003;backdrop-filter:blur(14px)}
+#collectors .collector-toolbar h1{font-size:19px;letter-spacing:-.025em}
+#collectors .collector-toolbar input:not([type=range]){height:29px;padding:4px 8px;font-size:12px}
+#collectors .collector-toolbar button{min-height:27px;padding:3px 8px}
+#collectors .collector-directory{grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:7px}
+#collectors .collector-card{padding:9px;gap:9px;border-radius:8px;min-height:68px}
+#collectors .collector-card strong{font-size:13px}
+#collectors .collector-card p{margin:2px 0;font-size:11px}
+#collectors .collector-card small{font-size:10px}
+#collectors .collector-avatar{position:relative;overflow:hidden;flex-basis:36px;height:36px;border:1px solid #c5a16c30}
+#collectors .collector-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#collectors .collector-arrow{margin-left:auto;color:var(--gold);font-size:20px;opacity:.65}
+#collectors .collector-empty{grid-column:1/-1;text-align:center;padding:32px 12px;border:1px dashed #ffffff20;border-radius:9px;color:var(--muted);font-size:12px}
+#collectors .collector-empty strong{color:var(--text);font-size:15px}
+#collectors .collector-profile{padding:10px;gap:10px}
+#collectors .collector-profile>.collector-avatar{flex-basis:44px;height:44px}
+#collectors .collector-metrics>div{padding:5px 9px;min-width:60px}
+#collectors .collector-metrics strong{font-size:16px}
+#collectors details{padding:6px 9px;margin:5px 0}
+#collectors button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #collectors .collector-card-grid .card-print{filter:none}
 #collectors details>summary{font-size:13px;font-weight:600;color:var(--gold);padding:3px}
 @media(max-width:600px){#collectors .collector-card-grid{grid-template-columns:repeat(auto-fill,minmax(95px,1fr));gap:5px}}
