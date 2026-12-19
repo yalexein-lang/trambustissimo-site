@@ -2124,15 +2124,18 @@ function quantityControl(group, card, restoreFocus = false) {
   return area;
 }
 
-function marketEstimate(card){const key=(card.englishName||card.name).toLowerCase().trim();const q=window.cardmarketSnapshot?.cards[key];return q&&Number.isFinite(q[1])?q[1]:null;}
+function marketQuote(card){if(!card)return null;const prices=window.cardmarketSnapshot?.cards;for(const name of [card.englishName,card.name]){const q=prices?.[String(name||'').toLowerCase().trim()];if(Number.isFinite(q?.[1])&&q[1]>0)return q;}return null;}
+function marketEstimate(card){return marketQuote(card)?.[1]??null;}
 function marketEuro(value){return new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(value);}
 function collectionEstimate(cards,total=cards.length){const quotes=cards.map(marketEstimate).filter(v=>v!==null);return {value:quotes.reduce((a,b)=>a+b,0),covered:quotes.length,total};}
-function showCollectionMarket(group){
-  const panel=item('div','market-panel collection-market-dashboard'),data=window.cardmarketSnapshot;
+function collectionMarketRows(group){
   const counts=new Map();let slots=[],prints={};try{slots=JSON.parse(localStorage.getItem('duello-binder-'+group.id)||'[]');prints=JSON.parse(localStorage.getItem('duello-binder-prints-'+group.id)||'{}')}catch{}
   for(const id of group.cards){const key=String(id);counts.set(key,(counts.get(key)||0)+1)}
-  const physical=new Map();if(Array.isArray(slots)&&group.kind!=='deck')for(const [i,id] of slots.entries()){const key=String(id),p=prints?.[i];if(!counts.has(key)||p?.id!==key)continue;const n=Math.min(999,Math.max(1,Math.floor(Number(p.quantity)||1)));physical.set(key,(physical.get(key)||0)+n-1)}
-  const rows=[...counts].map(([id,n])=>{const card=catalog?.byId.get(id);const q=card&&data?.cards[(card.englishName||card.name).toLowerCase().trim()];return {card,id,quantity:n+(physical.get(id)||0),q}});
+  const physical=new Map(),used=new Map();if(Array.isArray(slots)&&group.kind!=='deck')for(const [i,id] of slots.entries()){const key=String(id),p=prints?.[i],seen=(used.get(key)||0)+1;used.set(key,seen);if(seen>(counts.get(key)||0)||String(p?.id)!==key)continue;const n=Math.min(999,Math.max(1,Math.floor(Number(p.quantity)||1)));physical.set(key,(physical.get(key)||0)+n-1)}
+  return [...counts].map(([id,n])=>{const card=catalog?.byId.get(id)||catalog?.byId.get(id.padStart(8,'0'));return {card,id,quantity:n+(physical.get(id)||0),q:marketQuote(card)}});
+}
+function showCollectionMarket(group){
+  const panel=item('div','market-panel collection-market-dashboard'),data=window.cardmarketSnapshot,rows=collectionMarketRows(group),counts=new Map(group.cards.map(id=>[String(id),true]));let slots=[],prints={};try{slots=JSON.parse(localStorage.getItem('duello-binder-'+group.id)||'[]');prints=JSON.parse(localStorage.getItem('duello-binder-prints-'+group.id)||'{}')}catch{}
   const totalCopies=rows.reduce((s,r)=>s+r.quantity,0);
   const quoted=rows.filter(r=>Number.isFinite(r.q?.[1])),covered=quoted.reduce((s,r)=>s+r.quantity,0),sum=i=>quoted.reduce((s,r)=>s+(Number.isFinite(r.q[i])?r.q[i]*r.quantity:0),0);
   const metrics=item('div','market-metrics');metrics.append(marketMetric('Trend minimo',covered?marketEuro(sum(1)):'—','Stima per nome'),marketMetric('Trend massimo',covered?marketEuro(sum(2)):'—','Versioni differenti'),marketMetric('Copertura',covered+' / '+totalCopies,'Copie quotate'));const coverage=item('progress','collection-coverage');coverage.max=Math.max(1,totalCopies);coverage.value=covered;coverage.setAttribute('aria-label','Copertura delle quotazioni');metrics.lastElementChild.append(coverage);
@@ -2318,7 +2321,7 @@ function renderCollections() {
     heading.append(item("span", "group-kind", isDeck ? "Mazzo" : "Collezione"),
       item("h2", "", group.name), item("p", "", numberFormat.format(count) + (count === 1 ? " carta" : " carte")));
     const cards = group.cards.map(id => catalog?.byId.get(id)).filter(Boolean);
-    const estimate=collectionEstimate(cards,count);if(count){heading.append(item("p","collection-value",estimate.covered?"Stima indicativa: "+marketEuro(estimate.value):"Stima non disponibile"),item("p","result-count",estimate.covered+" / "+count+" copie quotate · trend minimo Cardmarket, edizione non verificata"));}
+    const rows=collectionMarketRows(group),estimate=rows.reduce((s,r)=>({total:s.total+r.quantity,covered:s.covered+(r.q?r.quantity:0),value:s.value+(r.q?r.q[1]*r.quantity:0)}),{total:0,covered:0,value:0});if(count){heading.append(item("p","collection-value",estimate.covered?(estimate.covered<estimate.total?"Stima parziale: ":"Stima indicativa: ")+marketEuro(estimate.value):"Stima non disponibile"),item("p","result-count",estimate.covered+" / "+estimate.total+" copie quotate · trend minimo Cardmarket · "+(window.cardmarketSnapshot?.date||'data non disponibile').slice(0,10)+" · edizione non verificata"));}
     const open = index => {setDeck(cards, group.name, index, { kind: isDeck ? "deck" : "collection" });select('#binder-return')?.remove();const gridButton=control('▦ Griglia','edition-button',()=>openCollectionGrid(group,0,index));gridButton.id='binder-return';gridButton.title='Visualizza tutte le carte del mazzo o della collezione';select('.edition-bar').prepend(gridButton);};
     const actions = item("div", "collection-actions");
     if (cards.length) actions.append(control(isDeck ? "Sfoglia mazzo" : "Sfoglia", "secondary", () => open(0)));
