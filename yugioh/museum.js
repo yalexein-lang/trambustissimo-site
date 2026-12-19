@@ -1,6 +1,8 @@
 "use strict";
 const Museum = (() => {
+  const timelord = c => archetypes(["Timelord"])(c)||named(/timelord|signore del tempo|^Time Maiden$|Fanciulla del Tempo|Empty Machine|Infinite Machine|Infinite Light|Ein Sof|Macchina Zero Ein/i)(c);
   const exhibitions = [
+    {id:"timelords",group:"Universi",name:"I Signori del Tempo — Timelord",description:"I dieci Signori del Tempo, Sephylon, la Fanciulla del Tempo, le tre trappole Ein e le forme correlate. La famiglia di Z-one in Yu-Gi-Oh! 5D’s.",match:timelord,editorial:true,journey:"timelords"},
     {id:"dragons",group:"Bestiario",name:"Atlante dei draghi",description:"Un confronto tra i draghi delle diverse generazioni, dalla tradizione fantastica alle forme meccaniche e cosmiche.",match:c=>c.kind==="monster"&&c.race==="Drago"},
     {id:"machines",group:"Bestiario",name:"Macchine e automi",description:"Corpi artificiali, tecnologia e mostri meccanici: una raccolta per tipo di carta.",match:c=>c.kind==="monster"&&c.race==="Macchina"},
     {id:"spirits",group:"Bestiario",name:"Spiriti e presenze",description:"Creature Spirit: un percorso dedicato a questo particolare tipo di mostro.",match:c=>c.category?.includes("spirit")},
@@ -33,6 +35,11 @@ const Museum = (() => {
   const exactNames=names=>{const keys=new Set(names.map(s=>s.toLowerCase()));return c=>[c.name,c.englishName].some(n=>keys.has(String(n||"").toLowerCase()))};
   const trivia=name=>"https://yugipedia.com/wiki/Card_Trivia%3A"+encodeURIComponent(name.replace(/ /g,"_"));
   const journeys=[
+    {id:"timelords",name:"Z-one e i Signori del Tempo",description:"Un percorso tematico attraverso i Timelord di 5D’s, le loro evocazioni e i richiami alla mistica ebraica. Non è una cronologia degli episodi.",chapters:[
+      ["I dieci Signori del Tempo","Metaion, Lazion, Zaphion, Sadion, Kamion, Michion, Hailon, Raphion, Gabrion e Sandaion.",c=>timelord(c)&&named(/metaion|lazion|zaphion|sadion|kamion|michion|hailon|raphion|gabrion|sandaion/i)(c)],
+      ["La Fanciulla e le tre macchine","Fanciulla del Tempo, Macchina Zero Ein, Macchina Infinita Ein Sof e Luce Infinita Ein Sof Ohr.",c=>timelord(c)&&named(/Time Maiden|Fanciulla del Tempo|Empty Machine|Infinite Machine|Infinite Light|Ein Sof|Macchina Zero Ein/i)(c)],
+      ["Sephylon e le forme correlate","Il Signore del Tempo Finale e le altre forme Timelord, incluso il mostro Synchro.",c=>timelord(c)&&!named(/metaion|lazion|zaphion|sadion|kamion|michion|hailon|raphion|gabrion|sandaion|Time Maiden|Fanciulla del Tempo|Empty Machine|Infinite Machine|Infinite Light|Ein Sof|Macchina Zero Ein/i)(c)]
+    ]},
     {id:"albaz",name:"Albaz e il mondo Branded",description:"Un itinerario tra le famiglie del catalogo, dal nucleo Albaz alle altre fazioni. I capitoli sono tematici, non una sequenza canonica di eventi.",source:"https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&pid=2000001544000&rp=99999",chapters:[
       ["Albaz e le Fusioni","Carte nominate Albaz e mostri Fusione con riferimenti ad Albaz nel testo.",c=>named(/albaz/i)(c)||(c.category?.includes("fusion")&&/albaz/i.test([c.effectText,c.description].join(" ")))],
       ["Dogmatika e Despia","Due famiglie da confrontare attraverso nomi, date e riferimenti testuali.",archetypes(["Dogmatika","Despia"])],
