@@ -2,7 +2,7 @@
 const Arena = (()=>{
   const key='arena-journal-v1', outcomes={win:'Vittoria',loss:'Sconfitta',draw:'Pareggio'}, clients={omega:'YGO Omega',edo:'EDOPro',nexus:'Dueling Nexus',book:'Duelingbook',master:'Master Duel',table:'Tavolo / altro'};
   let selected='', filter='', client='omega', mode='duel';
-  let controls, table, frameSizeObserver, focusMode=false;
+  let controls, table, frameSizeObserver, focusMode=false, bridgeListener=null;
   function leaveFocus(){focusMode=false;table?.classList.remove('arena-focus');document.body.classList.remove('arena-focus-active');const b=controls?.querySelector('.arena-expand');if(b)b.textContent='Espandi tavolo';}
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&focusMode)leaveFocus()});
   const el=(tag,cls='',str='')=>{const n=document.createElement(tag);if(cls)n.className=cls;if(str)n.textContent=str;return n};
@@ -42,14 +42,32 @@ const Arena = (()=>{
     }
 
     const tools = el('div', 'arena-deck arena-toolbar');
-    const picker = selectField('Mazzo da esportare', decks.length ? decks.map(d => [d.id, d.name]) : [['', 'Nessun mazzo']], selected);
+    const picker = selectField('Mazzo del profilo', decks.length ? decks.map(d => [d.id, d.name]) : [['', 'Nessun mazzo']], selected);
     let deck = decks.find(d => d.id === selected);
+    const status = el('p','arena-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+    const transfer = () => {
+      const frame = table.querySelector('iframe');
+      if (!frame || !deck) return;
+      const parts = api.sections(deck);
+      if (!parts.main.length) {status.textContent='Questo mazzo non contiene carte.';return;}
+      const valid = Object.fromEntries(['main','extra','side'].map(zone=>[zone,parts[zone].map(Number)]));
+      frame.contentWindow?.postMessage({type:'duello-arena.import-deck',version:1,deck:{sourceId:deck.id,name:deck.name,...valid}},new URL(service).origin);
+      status.textContent='Trasferimento di «'+deck.name+'» in corso…';
+    };
+    if (bridgeListener) window.removeEventListener('message',bridgeListener);
+    bridgeListener=event=>{
+      if(event.origin!==new URL(service).origin||event.source!==table.querySelector('iframe')?.contentWindow)return;
+      if(event.data?.type==='duello-arena.bridge-ready')transfer();
+      if(event.data?.type==='duello-arena.deck-ready'||event.data?.type==='duello-arena.deck-error')status.textContent=String(event.data.message||'') .slice(0,200);
+    };
+    window.addEventListener('message',bridgeListener);
     const download = button('Esporta YDK', () => api.exportYdk(deck));
     download.disabled = !deck?.cards.length;
     picker.input.onchange = () => {
       selected = picker.input.value;
       deck = decks.find(d => d.id === selected);
       download.disabled = !deck?.cards.length;
+      if(table.firstElementChild)transfer();
     };
     const modes = new Map([
       ['allenamento', 'Contro il bot'],
@@ -97,15 +115,18 @@ const Arena = (()=>{
     const modesBar=el('div','arena-mode-switch');
     modesBar.append(...modeButtons.map(([,control])=>control));
     const deckBar=el('div','arena-export-tools');deckBar.append(picker.field,download);
+    const loadDeck=button('Carica in Arena',()=>{if(!table.firstElementChild)chooseMode('allenamento');else transfer();});
+    loadDeck.disabled=!deck?.cards.length;
+    picker.input.addEventListener('change',()=>{loadDeck.disabled=!deck?.cards.length});
     const deckDetails=el('small','arena-deck-summary');const updateDeck=()=>{const parts=deck?api.sections(deck):null;deckDetails.textContent=parts?parts.main.length+' Main · '+parts.extra.length+' Extra · '+parts.side.length+' Side':'Nessun mazzo salvato'};updateDeck();picker.input.addEventListener('change',updateDeck);picker.field.append(deckDetails);
     const fullscreen=button('Espandi tavolo',()=>{if(!table.firstElementChild)return;focusMode=!focusMode;table.classList.toggle('arena-focus',focusMode);document.body.classList.toggle('arena-focus-active',focusMode);fullscreen.textContent=focusMode?'Riduci tavolo':'Espandi tavolo';});
     const exitFocus=button('Riduci tavolo',leaveFocus,'secondary arena-exit-focus');
     fullscreen.classList.add('arena-expand');
     panel.append(exitFocus);
     fullscreen.disabled=!table.firstElementChild;
-    tools.append(modesBar,deckBar,fullscreen);
-    panel.append(tools);
-    if(!table.firstElementChild){const welcome=el('div','arena-welcome');welcome.append(el('h2','','Scegli il tuo duello'),el('p','','Allenati contro il bot oppure accedi al multigiocatore. Puoi esportare un mazzo dalla tua collezione in formato YDK.'));panel.append(welcome);}
+    tools.append(modesBar,deckBar,loadDeck,fullscreen);
+    panel.append(tools,status);
+    if(!table.firstElementChild){const welcome=el('div','arena-welcome');welcome.append(el('h2','','Scegli il tuo duello'),el('p','','Seleziona un mazzo del profilo e scegli allenamento o multigiocatore: verrà trasferito direttamente al simulatore.'));panel.append(welcome);}
 
   }
   function render(root,decks,api){

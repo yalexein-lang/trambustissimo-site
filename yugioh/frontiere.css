@@ -55,6 +55,12 @@ body.arena-focus-active:has(#arena:not([hidden])){overflow:hidden}
 body.arena-focus-active #arena .arena-exit-focus{display:block;position:fixed;top:5px;right:10px;z-index:10001;min-height:38px}
 
 #arena .arena-deck-summary{font-size:.68rem;color:var(--muted);white-space:normal}
+#arena .arena-toolbar{grid-template-columns:auto minmax(0,1fr) auto auto}
+#arena .arena-toolbar .arena-status{grid-column:1/-1}
+#arena .arena-export-tools{min-width:0}
+#arena .arena-toolbar>button{min-height:44px}
+@media(max-width:980px){#arena .arena-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}#arena .arena-mode-switch,#arena .arena-export-tools{grid-column:1/-1}#arena .arena-toolbar>button{width:100%}}
+@media(max-width:380px){#arena .arena-toolbar{grid-template-columns:1fr}#arena .arena-export-tools{flex-wrap:wrap}}
 #arena .arena-duel-table{position:relative}
 #arena .arena-duel-table.arena-loading::after{content:"Caricamento del tavolo…";position:absolute;inset:0;display:grid;place-items:center;background:#17171b;color:var(--muted);pointer-events:none}
 #arena .arena-duel-table.arena-focus{padding-top:calc(48px + env(safe-area-inset-top));padding-bottom:env(safe-area-inset-bottom)}
