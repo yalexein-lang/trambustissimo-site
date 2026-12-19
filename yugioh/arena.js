@@ -39,7 +39,7 @@ const Arena = (()=>{
       return;
     }
 
-    const tools = el('div', 'arena-deck');
+    const tools = el('div', 'arena-deck arena-toolbar');
     const picker = selectField('Mazzo da esportare', decks.length ? decks.map(d => [d.id, d.name]) : [['', 'Nessun mazzo']], selected);
     let deck = decks.find(d => d.id === selected);
     const download = button('Esporta YDK', () => api.exportYdk(deck));
@@ -79,6 +79,7 @@ const Arena = (()=>{
         frameSizeObserver.observe(frame);
         table.dataset.route = route;
       }
+      fullscreen.disabled=false;
       table.firstElementChild.focus();
       for (const [mode, control] of modeButtons) {
         control.setAttribute('aria-pressed', String(mode === route));
@@ -89,22 +90,27 @@ const Arena = (()=>{
       control.setAttribute('aria-pressed', String(table.dataset.route === route));
       return [route, control];
     });
-    tools.append(...modeButtons.map(([,control]) => control), picker.field, download);
+    const modesBar=el('div','arena-mode-switch');
+    modesBar.append(...modeButtons.map(([,control])=>control));
+    const deckBar=el('div','arena-export-tools');deckBar.append(picker.field,download);
+    const fullscreen=button('Schermo intero',()=>{if(document.fullscreenElement){document.exitFullscreen?.();return}if(table.firstElementChild)table.requestFullscreen?.().catch(()=>{});});
+    fullscreen.disabled=!table.firstElementChild;
+    tools.append(modesBar,deckBar,fullscreen);
     panel.append(tools);
   }
   function render(root,decks,api){
     if(!root)return;
     if (controls?.parentElement !== root) {
-      controls = el('div');
+      controls = el('div','arena-controls');
       table = el('div', 'arena-duel-table');
       table.hidden = true;
       root.replaceChildren(controls, table);
     }
-    table.hidden = mode !== 'duel' || !table.firstElementChild;
+    mode='duel';
+    table.hidden = !table.firstElementChild;
     root = controls;
     root.replaceChildren();if(!decks.some(d=>d.id===selected))selected=decks[0]?.id||'';
-    const hero=el('header','arena-hero'),heading=el('div');heading.append(el('h1','','Arena'));const nav=el('div','arena-actions');nav.append(button('Mazzi',api.back),button('Laboratorio',api.lab));hero.append(heading,nav);root.append(hero);
-    const tabs=el('div','front-tabs arena-tabs');for(const [id,title] of [['duel','Duelli Yu-Gi-Oh!'],['clients','Simulatori e registro'],['play','Frontiere · Locale'],['online','Frontiere · Online']]){const b=button(title,()=>{mode=id;render(root.parentElement,decks,api)});b.setAttribute('aria-pressed',String(mode===id));tabs.append(b)}root.append(tabs);
+    const hero=el('header','arena-hero'),heading=el('div');heading.append(el('h1','','Arena'),el('p','arena-subtitle','Allenamento e duelli online'));const nav=el('div','arena-actions');nav.append(button('Mazzi',api.back),button('Laboratorio',api.lab));hero.append(heading,nav);root.append(hero);
     if(mode==='duel'){renderDuel(root,decks,api);return}
     if(mode==='play'){const host=el('div','front-game');root.append(host);Frontiere.render(host);return}
     if(mode==='online'){const host=el('div','front-game');root.append(host);FrontiereOnline.render(host);return}

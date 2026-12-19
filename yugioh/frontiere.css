@@ -24,3 +24,23 @@
   border-radius: 12px;
   background: #17171b;
 }
+
+/* Arena: dedicated responsive duel workspace. */
+#arena.listing{width:100%;max-width:none;box-sizing:border-box;padding:12px clamp(10px,2vw,28px) 28px}
+#arena .arena-controls{display:grid;gap:10px}
+#arena .arena-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0}
+#arena .arena-hero h1{margin:0;font-size:clamp(1.5rem,2.4vw,2.2rem)}
+#arena .arena-subtitle{margin:3px 0 0;font-size:.8rem;color:var(--muted)}
+#arena .arena-actions,#arena .arena-mode-switch,#arena .arena-export-tools{display:flex;gap:8px;align-items:center}
+#arena .arena-duel-panel{padding:10px;margin:0 0 10px}
+#arena .arena-toolbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:end}
+#arena .arena-export-tools{justify-content:flex-end;align-items:end;min-width:0}
+#arena .arena-export-tools .arena-field{flex:1;min-width:0;max-width:380px}
+#arena .arena-field select{width:100%;min-width:0}
+#arena .arena-toolbar button{min-height:44px;white-space:nowrap}
+#arena .arena-mode-switch button{flex:1}
+#arena .arena-duel-frame{height:max(420px,calc(100dvh - 180px));box-sizing:border-box;border-radius:8px}
+#arena .arena-duel-table:fullscreen{background:#151519;width:100%;height:100%}
+#arena .arena-duel-table:fullscreen iframe{height:100%;border:0;border-radius:0}
+@media(max-width:760px){#arena.listing{padding:8px 8px calc(76px + env(safe-area-inset-bottom))}#arena .arena-toolbar{grid-template-columns:1fr auto;gap:8px}#arena .arena-mode-switch{grid-column:1/-1}#arena .arena-export-tools{justify-content:stretch;flex-wrap:wrap}#arena .arena-export-tools .arena-field{flex-basis:100%;max-width:none}#arena .arena-hero{gap:6px}#arena .arena-actions{gap:4px}#arena .arena-actions button{padding:8px;font-size:.75rem}#arena .arena-duel-frame{height:max(420px,calc(100dvh - 265px));border-radius:5px}}
+@media(max-width:380px){#arena .arena-toolbar{grid-template-columns:1fr}#arena .arena-export-tools{flex-wrap:nowrap}#arena .arena-export-tools .arena-field{flex-basis:auto}#arena .arena-toolbar>button{width:100%}}
