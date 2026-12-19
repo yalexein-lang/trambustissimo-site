@@ -3,6 +3,8 @@ const Arena = (()=>{
   const key='arena-journal-v1', outcomes={win:'Vittoria',loss:'Sconfitta',draw:'Pareggio'}, clients={omega:'YGO Omega',edo:'EDOPro',nexus:'Dueling Nexus',book:'Duelingbook',master:'Master Duel',table:'Tavolo / altro'};
   let selected='', filter='', client='omega', mode='duel';
   let controls, table, frameSizeObserver, focusMode=false;
+  function leaveFocus(){focusMode=false;table?.classList.remove('arena-focus');document.body.classList.remove('arena-focus-active');const b=controls?.querySelector('.arena-expand');if(b)b.textContent='Espandi tavolo';}
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&focusMode)leaveFocus()});
   const el=(tag,cls='',str='')=>{const n=document.createElement(tag);if(cls)n.className=cls;if(str)n.textContent=str;return n};
   const button=(str,fn,cls='secondary')=>{const n=el('button',cls,str);n.type='button';n.onclick=fn;return n};
   const link=(str,url)=>{const a=el('a','arena-link',str);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
@@ -71,7 +73,8 @@ const Arena = (()=>{
             height: frame.clientHeight
           }, destination.origin);
         };
-        frame.addEventListener('load', sendSize);
+        frame.addEventListener('load',()=>{sendSize();table.classList.remove('arena-loading')});
+        table.classList.add('arena-loading');
         table.replaceChildren(frame);
         destination.searchParams.set('arenaWidth', String(frame.clientWidth));
         destination.searchParams.set('arenaHeight', String(frame.clientHeight));
@@ -94,8 +97,10 @@ const Arena = (()=>{
     const modesBar=el('div','arena-mode-switch');
     modesBar.append(...modeButtons.map(([,control])=>control));
     const deckBar=el('div','arena-export-tools');deckBar.append(picker.field,download);
+    const deckDetails=el('small','arena-deck-summary');const updateDeck=()=>{const parts=deck?api.sections(deck):null;deckDetails.textContent=parts?parts.main.length+' Main · '+parts.extra.length+' Extra · '+parts.side.length+' Side':'Nessun mazzo salvato'};updateDeck();picker.input.addEventListener('change',updateDeck);picker.field.append(deckDetails);
     const fullscreen=button('Espandi tavolo',()=>{if(!table.firstElementChild)return;focusMode=!focusMode;table.classList.toggle('arena-focus',focusMode);document.body.classList.toggle('arena-focus-active',focusMode);fullscreen.textContent=focusMode?'Riduci tavolo':'Espandi tavolo';});
-    const exitFocus=button('Esci dalla modalità estesa',()=>{focusMode=false;table.classList.remove('arena-focus');document.body.classList.remove('arena-focus-active');fullscreen.textContent='Espandi tavolo';},'secondary arena-exit-focus');
+    const exitFocus=button('Riduci tavolo',leaveFocus,'secondary arena-exit-focus');
+    fullscreen.classList.add('arena-expand');
     panel.append(exitFocus);
     fullscreen.disabled=!table.firstElementChild;
     tools.append(modesBar,deckBar,fullscreen);
@@ -111,7 +116,7 @@ const Arena = (()=>{
       table.hidden = true;
       root.replaceChildren(controls, table);
     }
-    focusMode=false;table.classList.remove('arena-focus');document.body.classList.remove('arena-focus-active');
+    leaveFocus();
     mode='duel';
     table.hidden = !table.firstElementChild;
     root = controls;
@@ -135,5 +140,5 @@ const Arena = (()=>{
     const metrics=el('div','arena-metrics');for(const [label,value] of [['Partite',s.total],['Vittorie',s.win],['Sconfitte',s.loss],['Pareggi',s.draw],['% vittorie (esclusi pari)',s.rate===null?'—':s.rate+'%']]){const m=el('div');m.append(el('strong','',String(value)),el('small','',label));metrics.append(m)}log.append(metrics);
     const list=el('div','arena-history');if(!filtered.length)list.append(el('p','arena-empty','Nessuna partita registrata.'));for(const e of filtered.slice(0,100)){const r=el('div','arena-match'),detail=el('div');detail.append(el('strong','',e.name),el('small','',clients[e.client]+' · '+new Date(e.date).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'})));const result=el('span','arena-result '+e.result,outcomes[e.result]);const del=button('Elimina',()=>{if(!confirm('Eliminare questa partita dal registro?'))return;try{save(read().filter(x=>x.id!==e.id));render(root,decks,api)}catch(err){noticeLog.textContent=err.message}});r.append(detail,result,del);list.append(r)}if(filtered.length>100)list.append(el('p','arena-empty','Mostrate le ultime 100 partite; il file JSON contiene tutte quelle filtrate.'));log.append(list);root.append(log);
   }
-  return {render,stats,omegaURL,read};
+  return {render,stats,omegaURL,read,leaveFocus};
 })();

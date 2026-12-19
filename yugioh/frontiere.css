@@ -53,3 +53,10 @@ body.arena-focus-active:has(#arena:not([hidden])){overflow:hidden}
 #arena .arena-duel-table.arena-focus{position:fixed;inset:0;z-index:10000;background:#151519;padding-top:48px;box-sizing:border-box}
 #arena .arena-duel-table.arena-focus iframe{width:100%;height:100%;border:0;border-radius:0}
 body.arena-focus-active #arena .arena-exit-focus{display:block;position:fixed;top:5px;right:10px;z-index:10001;min-height:38px}
+
+#arena .arena-deck-summary{font-size:.68rem;color:var(--muted);white-space:normal}
+#arena .arena-duel-table{position:relative}
+#arena .arena-duel-table.arena-loading::after{content:"Caricamento del tavolo…";position:absolute;inset:0;display:grid;place-items:center;background:#17171b;color:var(--muted);pointer-events:none}
+#arena .arena-duel-table.arena-focus{padding-top:calc(48px + env(safe-area-inset-top));padding-bottom:env(safe-area-inset-bottom)}
+body.arena-focus-active #arena .arena-exit-focus{top:calc(5px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right))}
+@media(orientation:landscape) and (max-height:600px){#arena .arena-duel-table.arena-focus{padding-top:36px}body.arena-focus-active #arena .arena-exit-focus{min-height:30px;top:2px;font-size:.75rem}}

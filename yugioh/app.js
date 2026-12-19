@@ -1240,6 +1240,7 @@ select('#expansion-order').addEventListener('change',()=>{expansionPosition=0;re
 select('#expansion-mode').onclick=()=>{expansionGrid=!expansionGrid;select('#expansion-mode').textContent=expansionGrid?'Vista sfoglia':'Vista griglia';renderExpansions();};
 
 function showView(next) {
+  if(next!=="arena"&&view==="arena")Arena.leaveFocus?.();
   if(next!=='browse')select('#binder-return')?.remove();
   const changed = view !== next;
   if(changed&&view==="search"){try{localStorage.setItem("duello-search-position",JSON.stringify({y:window.scrollY,q:query.value,type,rarity:rarityFilter,limit:resultLimit}));}catch{}}
