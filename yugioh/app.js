@@ -2124,7 +2124,8 @@ function quantityControl(group, card, restoreFocus = false) {
   return area;
 }
 
-function marketQuote(card){if(!card)return null;const prices=window.cardmarketSnapshot?.cards;for(const name of [card.englishName,card.name]){const q=prices?.[String(name||'').toLowerCase().trim()];if(Number.isFinite(q?.[1])&&q[1]>0)return q;}return null;}
+let marketAliasSource=null,marketAliases=new Map();
+function marketQuote(card){if(!card)return null;const prices=window.cardmarketSnapshot?.cards;if(!prices)return null;const key=n=>String(n||'').toLowerCase().trim(),normalize=n=>key(n).normalize('NFKC').replace(/[‐‑‒–—-]/g,' ').replace(/\s+/g,' ');if(marketAliasSource!==prices){marketAliases=new Map();for(const [name,q] of Object.entries(prices)){const k=normalize(name);marketAliases.set(k,marketAliases.has(k)?null:q);}marketAliasSource=prices;}for(const name of [card.englishName,card.name]){const q=prices[key(name)]||marketAliases.get(normalize(name));if(Number.isFinite(q?.[1])&&q[1]>0)return q;}return null;}
 function marketEstimate(card){return marketQuote(card)?.[1]??null;}
 function marketEuro(value){return new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(value);}
 function collectionEstimate(cards,total=cards.length){const quotes=cards.map(marketEstimate).filter(v=>v!==null);return {value:quotes.reduce((a,b)=>a+b,0),covered:quotes.length,total};}
