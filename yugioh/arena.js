@@ -2,7 +2,7 @@
 const Arena = (()=>{
   const key='arena-journal-v1', outcomes={win:'Vittoria',loss:'Sconfitta',draw:'Pareggio'}, clients={omega:'YGO Omega',edo:'EDOPro',nexus:'Dueling Nexus',book:'Duelingbook',master:'Master Duel',table:'Tavolo / altro'};
   let selected='', filter='', client='omega', mode='duel';
-  let controls, table, frameSizeObserver;
+  let controls, table, frameSizeObserver, focusMode=false;
   const el=(tag,cls='',str='')=>{const n=document.createElement(tag);if(cls)n.className=cls;if(str)n.textContent=str;return n};
   const button=(str,fn,cls='secondary')=>{const n=el('button',cls,str);n.type='button';n.onclick=fn;return n};
   const link=(str,url)=>{const a=el('a','arena-link',str);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
@@ -55,6 +55,7 @@ const Arena = (()=>{
     ]);
     function chooseMode(route) {
       table.hidden = false;
+      panel.querySelector('.arena-welcome')?.remove();
       if (table.dataset.route !== route) {
         frameSizeObserver?.disconnect();
         const frame = el('iframe', 'arena-duel-frame');
@@ -93,10 +94,14 @@ const Arena = (()=>{
     const modesBar=el('div','arena-mode-switch');
     modesBar.append(...modeButtons.map(([,control])=>control));
     const deckBar=el('div','arena-export-tools');deckBar.append(picker.field,download);
-    const fullscreen=button('Schermo intero',()=>{if(document.fullscreenElement){document.exitFullscreen?.();return}if(table.firstElementChild)table.requestFullscreen?.().catch(()=>{});});
+    const fullscreen=button('Espandi tavolo',()=>{if(!table.firstElementChild)return;focusMode=!focusMode;table.classList.toggle('arena-focus',focusMode);document.body.classList.toggle('arena-focus-active',focusMode);fullscreen.textContent=focusMode?'Riduci tavolo':'Espandi tavolo';});
+    const exitFocus=button('Esci dalla modalità estesa',()=>{focusMode=false;table.classList.remove('arena-focus');document.body.classList.remove('arena-focus-active');fullscreen.textContent='Espandi tavolo';},'secondary arena-exit-focus');
+    panel.append(exitFocus);
     fullscreen.disabled=!table.firstElementChild;
     tools.append(modesBar,deckBar,fullscreen);
     panel.append(tools);
+    if(!table.firstElementChild){const welcome=el('div','arena-welcome');welcome.append(el('h2','','Scegli il tuo duello'),el('p','','Allenati contro il bot oppure accedi al multigiocatore. Puoi esportare un mazzo dalla tua collezione in formato YDK.'));panel.append(welcome);}
+
   }
   function render(root,decks,api){
     if(!root)return;
@@ -106,6 +111,7 @@ const Arena = (()=>{
       table.hidden = true;
       root.replaceChildren(controls, table);
     }
+    focusMode=false;table.classList.remove('arena-focus');document.body.classList.remove('arena-focus-active');
     mode='duel';
     table.hidden = !table.firstElementChild;
     root = controls;

@@ -44,3 +44,12 @@
 #arena .arena-duel-table:fullscreen iframe{height:100%;border:0;border-radius:0}
 @media(max-width:760px){#arena.listing{padding:8px 8px calc(76px + env(safe-area-inset-bottom))}#arena .arena-toolbar{grid-template-columns:1fr auto;gap:8px}#arena .arena-mode-switch{grid-column:1/-1}#arena .arena-export-tools{justify-content:stretch;flex-wrap:wrap}#arena .arena-export-tools .arena-field{flex-basis:100%;max-width:none}#arena .arena-hero{gap:6px}#arena .arena-actions{gap:4px}#arena .arena-actions button{padding:8px;font-size:.75rem}#arena .arena-duel-frame{height:max(420px,calc(100dvh - 265px));border-radius:5px}}
 @media(max-width:380px){#arena .arena-toolbar{grid-template-columns:1fr}#arena .arena-export-tools{flex-wrap:nowrap}#arena .arena-export-tools .arena-field{flex-basis:auto}#arena .arena-toolbar>button{width:100%}}
+
+#arena .arena-welcome{padding:clamp(24px,6vw,80px) 16px;text-align:center;border:1px dashed var(--edge);border-radius:10px;margin-top:12px}
+#arena .arena-welcome h2{margin:0 0 8px;font-size:clamp(1.2rem,2vw,1.7rem)}
+#arena .arena-welcome p{margin:0 auto;max-width:48ch;color:var(--muted);line-height:1.5}
+#arena .arena-exit-focus{display:none}
+body.arena-focus-active:has(#arena:not([hidden])){overflow:hidden}
+#arena .arena-duel-table.arena-focus{position:fixed;inset:0;z-index:10000;background:#151519;padding-top:48px;box-sizing:border-box}
+#arena .arena-duel-table.arena-focus iframe{width:100%;height:100%;border:0;border-radius:0}
+body.arena-focus-active #arena .arena-exit-focus{display:block;position:fixed;top:5px;right:10px;z-index:10001;min-height:38px}
