@@ -62,5 +62,25 @@
   let syncing=false;
   async function autoSync(){if(syncing||!token()||!navigator.onLine||!localStorage.getItem('duello-sync-auto'))return;syncing=true;const session=token(),enabled=localStorage.getItem('duello-sync-auto');try{const state=JSON.parse(enabled),me=await request('/me');if(token()!==session||me.username!==state.user){setSyncStatus('Utente diverso: sincronizzazione sospesa');return}const data=savedData(),hash=await digest(data);const remote=await request('/api/profile');if(token()!==session||localStorage.getItem('duello-sync-auto')!==enabled)return;const localChanged=hash!==state.hash,remoteChanged=remote.revision!==state.revision;if(!localChanged&&!remoteChanged){setSyncStatus('Sincronizzato');return}if(localChanged&&remoteChanged){setSyncStatus('Conflitto: modifiche locali e cloud. Intervieni manualmente.');return}if(remoteChanged){if(await digest(savedData())!==hash){setSyncStatus('Dati cambiati durante la sincronizzazione: riprova');return}if(!Object.keys(remote.data||{}).length){setSyncStatus('Profilo cloud vuoto: verifica manualmente');return}replaceLocalData(remote.data);await updateSyncBaseline(remote.revision,savedData(),state.user);setSyncStatus('Dati cloud ricevuti; aggiornamento pagina');location.reload();return}if(await digest(savedData())!==hash){setSyncStatus('Modifiche in attesa');return}const result=await request('/api/profile','PUT',{revision:state.revision,data});if(token()!==session||localStorage.getItem('duello-sync-auto')!==enabled)return;await updateSyncBaseline(result.revision,data,state.user);if(await digest(savedData())!==hash){setSyncStatus('Nuove modifiche in attesa');return}setSyncStatus('Sincronizzato')}catch(e){setSyncStatus(e.status===409?'Conflitto cloud: intervieni manualmente':e.status===401?'Sessione scaduta':'Sincronizzazione in attesa')}finally{syncing=false}}
   setInterval(autoSync,30000);window.addEventListener('online',autoSync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoSync()});
-  if(token())request('/me').then(me=>{setIdentity(me.username);}).catch(e=>{if(e.status===401)localStorage.removeItem(authKey);});
+  // Receive newly imported cloud groups without replacing local collections.
+  // Remember received IDs per account so locally deleted groups are not resurrected.
+  let receiving=false;
+  async function receiveCloudGroups(){
+    if(receiving||syncing||!token()||!navigator.onLine||localStorage.getItem('duello-sync-auto'))return;
+    receiving=true;const session=token();
+    try{
+      const me=await request('/me'),remote=await request('/api/profile');
+      if(token()!==session||localStorage.getItem('duello-sync-auto'))return;
+      const key='duello-teca.collections.v1',seenKey='duello-sync-received:'+me.username;
+      const incoming=JSON.parse(remote.data?.[key]||'[]'),local=JSON.parse(localStorage.getItem(key)||'[]'),seen=new Set(JSON.parse(localStorage.getItem(seenKey)||'[]'));
+      if(!Array.isArray(incoming)||!Array.isArray(local))throw Error('Formato raccolte non valido');
+      const ids=new Set(local.map(g=>g.id));const additions=incoming.filter(g=>g&&typeof g.id==='string'&&typeof g.name==='string'&&Array.isArray(g.cards)&&!ids.has(g.id)&&!seen.has(g.id));
+      if(additions.length){localStorage.setItem('duello-local-recovery-v1',JSON.stringify({date:new Date().toISOString(),data:savedData()}));localStorage.setItem(key,JSON.stringify([...local,...additions]));}
+      localStorage.setItem(seenKey,JSON.stringify([...new Set([...seen,...incoming.map(g=>g.id).filter(Boolean)])]));
+      setSyncStatus(additions.length?'Nuove raccolte cloud ricevute':'Raccolte cloud controllate');
+      if(additions.length)location.reload();
+    }catch(e){setSyncStatus('Ricezione raccolte cloud in attesa');}finally{receiving=false;}
+  }
+  setInterval(receiveCloudGroups,30000);window.addEventListener('online',receiveCloudGroups);document.addEventListener('visibilitychange',()=>{if(!document.hidden)receiveCloudGroups()});
+  if(token())request('/me').then(me=>{setIdentity(me.username);receiveCloudGroups();autoSync();}).catch(e=>{if(e.status===401)localStorage.removeItem(authKey);});
 })();
