@@ -2,7 +2,7 @@
 const Arena = (()=>{
   const key='arena-journal-v1', outcomes={win:'Vittoria',loss:'Sconfitta',draw:'Pareggio'}, clients={omega:'YGO Omega',edo:'EDOPro',nexus:'Dueling Nexus',book:'Duelingbook',master:'Master Duel',table:'Tavolo / altro'};
   let selected='', filter='', client='omega', mode='duel';
-  let controls, table, frameSizeObserver, focusMode=false, bridgeListener=null, duelActive=false, frameReady=false, lastDeckMessage='';
+  let controls, table, frameSizeObserver, focusMode=false, bridgeListener=null, duelActive=false, frameReady=false, lastDeckMessage='', transferId=0;
   function leaveFocus(){focusMode=false;table?.classList.remove('arena-focus');document.body.classList.remove('arena-focus-active');}
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&focusMode)leaveFocus()});
   const el=(tag,cls='',str='')=>{const n=document.createElement(tag);if(cls)n.className=cls;if(str)n.textContent=str;return n};
@@ -58,11 +58,16 @@ const Arena = (()=>{
     const setStatus=message=>{lastDeckMessage=message;status.textContent=message};
     const transfer = () => {
       const frame = table.querySelector('iframe');
-      if (!frame || !deck) return;
+      if (!frame) return;
+      if (duelActive) {setStatus('Termina il duello prima di sincronizzare un altro mazzo.');return;}
+      const target=new URL(service).origin;
+      if (!deck) {
+        frame.contentWindow?.postMessage({type:'duello-arena.no-deck'},target);
+        setStatus('Nessun mazzo del profilo selezionato.');return;
+      }
       const parts = api.sections(deck);
-      if (!parts.main.length) {setStatus('Questo mazzo non contiene carte.');return;}
       const valid = Object.fromEntries(['main','extra','side'].map(zone=>[zone,parts[zone].map(Number)]));
-      frame.contentWindow?.postMessage({type:'duello-arena.import-deck',version:1,deck:{sourceId:deck.id,name:deck.name,...valid}},new URL(service).origin);
+      frame.contentWindow?.postMessage({type:'duello-arena.import-deck',version:1,requestId:++transferId,deck:{sourceId:deck.id,name:deck.name,...valid}},target);
       setStatus('Trasferimento di «'+deck.name+'» in corso…');
     };
     if (bridgeListener) window.removeEventListener('message',bridgeListener);
@@ -70,7 +75,10 @@ const Arena = (()=>{
       if(event.origin!==new URL(service).origin||event.source!==table.querySelector('iframe')?.contentWindow)return;
       if(event.data?.type==='duello-arena.bridge-ready'){frameReady=true;transfer();}
       if(event.data?.type==='duello-arena.duel-state')duelActive=event.data.active===true;
-      if(event.data?.type==='duello-arena.deck-ready'||event.data?.type==='duello-arena.deck-error')setStatus(String(event.data.message||'').slice(0,200));
+      if(event.data?.type==='duello-arena.deck-ready'||event.data?.type==='duello-arena.deck-error'){
+        if(event.data.requestId!==undefined&&event.data.requestId!==transferId)return;
+        setStatus(String(event.data.message||'').slice(0,200));
+      }
     };
     window.addEventListener('message',bridgeListener);
     const download = button('Esporta YDK', () => api.exportYdk(deck));
