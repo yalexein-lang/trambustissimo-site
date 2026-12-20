@@ -66,3 +66,78 @@ body.arena-focus-active #arena .arena-exit-focus{display:block;position:fixed;to
 #arena .arena-duel-table.arena-focus{padding-top:calc(48px + env(safe-area-inset-top));padding-bottom:env(safe-area-inset-bottom)}
 body.arena-focus-active #arena .arena-exit-focus{top:calc(5px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right))}
 @media(orientation:landscape) and (max-height:600px){#arena .arena-duel-table.arena-focus{padding-top:36px}body.arena-focus-active #arena .arena-exit-focus{min-height:30px;top:2px;font-size:.75rem}}
+
+/* Duel workspace */
+#arena .arena-hero{
+  position:relative;overflow:hidden;padding:clamp(16px,3vw,30px);
+  border:1px solid #554b3b;border-radius:16px;
+  background:radial-gradient(ellipse at 10% 0%,#493823 0,transparent 58%),linear-gradient(120deg,#25221f,#191d24);
+  box-shadow:inset 0 1px 0 #ffffff0c;
+}
+#arena .arena-hero h1{font-family:Georgia,serif;font-weight:600;letter-spacing:-.035em;color:#f5d69c;font-size:clamp(1.9rem,4vw,3rem)}
+#arena .arena-subtitle{font-size:.92rem;color:#c0b9ad;margin-top:3px}
+#arena .arena-actions button{background:#24252a;border-color:#51483d;color:#e8d8ba;min-height:40px}
+#arena .arena-duel-panel{display:grid;gap:12px;padding:clamp(12px,2.4vw,24px);border:1px solid #373b42;border-radius:16px;background:linear-gradient(145deg,#22262c,#191c22)}
+#arena .arena-workspace{display:grid;grid-template-columns:1fr;gap:14px}
+#arena .arena-export-tools{display:flex;align-items:end;justify-content:space-between;gap:10px}
+#arena .arena-export-tools .arena-field{display:grid;gap:7px;flex:1;max-width:none;color:#c4c6c9;font-size:.86rem;font-weight:600}
+#arena .arena-field select{min-height:46px;background:#15191f;color:#f3f1e9;border:1px solid #464a52;border-radius:9px;padding:8px 12px;font-size:1rem}
+#arena .arena-deck-summary{font-size:.78rem;color:#aab2b8;font-weight:500;line-height:1.3}
+#arena .arena-export-tools>button{min-height:44px;white-space:nowrap}
+#arena .arena-mode-heading{border-top:1px solid #3a3d43;padding-top:14px;color:#c2c7cb;font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+#arena .arena-mode-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#arena .arena-mode-card{
+  width:100%;min-width:0;min-height:76px;display:flex;align-items:center;gap:12px;padding:12px;
+  text-align:left;border:1px solid #41464e;border-radius:12px;background:linear-gradient(145deg,#282d34,#20242b);color:#edece7;
+  transition:border-color .15s,background .15s;
+}
+#arena .arena-mode-card:hover,#arena .arena-mode-card[aria-pressed=true]{border-color:#b28b50;background:linear-gradient(145deg,#393027,#25252a)}
+#arena .arena-mode-icon{flex:none;display:grid;place-items:center;width:42px;height:42px;border:1px solid #67543b;border-radius:11px;background:#352b21;color:#eac47f}
+#arena .arena-mode-icon svg{width:24px;height:24px}
+#arena .arena-mode-copy{min-width:0;display:grid;gap:3px;flex:1}
+#arena .arena-mode-copy strong{font-size:1rem;line-height:1.15;color:#f2eee5}
+#arena .arena-mode-copy small{font-size:.78rem;line-height:1.3;color:#b5b9bd;font-weight:500}
+#arena .arena-mode-arrow{color:#d9b677;font-size:1.5rem;font-weight:400}
+#arena .arena-table-actions{display:flex;gap:8px;flex-wrap:wrap}
+#arena .arena-table-actions[hidden],#arena .arena-table-actions [hidden]{display:none}
+#arena .arena-status{margin:0;color:#aeb9bd;font-size:.82rem;line-height:1.4}
+#arena .arena-duel-table{border:1px solid #39434a;border-radius:14px;overflow:hidden;background:#10171d}
+#arena .arena-duel-frame{border:0;border-radius:0;height:max(520px,calc(100dvh - 180px))}
+#arena .arena-focus-bar{display:none}
+body.arena-focus-active #arena .arena-focus-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  position:fixed;top:0;left:0;right:0;z-index:10001;
+  height:calc(48px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));
+  background:#171d23;border-bottom:1px solid #3e474f;box-sizing:border-box;
+}
+#arena .arena-focus-bar>span{font:650 .9rem/1.2 system-ui,sans-serif;color:#e5c38b}
+body.arena-focus-active #arena .arena-focus-bar .arena-exit-focus{
+  display:block;position:static;min-height:36px;padding:6px 12px;border:1px solid #49525a;border-radius:8px;
+  background:#242c33;color:#e7edf0;font-size:.8rem;
+}
+#arena .arena-duel-table.arena-focus{border:0;border-radius:0;padding-top:calc(48px + env(safe-area-inset-top));padding-bottom:env(safe-area-inset-bottom);background:#10171d}
+#arena .arena-duel-table.arena-focus iframe{height:100%;width:100%;border:0}
+#arena :is(button,select):focus-visible{outline:2px solid #f0c77e;outline-offset:3px}
+@media(max-width:760px){
+  #arena.listing{padding:8px 8px calc(76px + env(safe-area-inset-bottom))}
+  #arena .arena-hero{gap:8px;align-items:center;padding:14px;border-radius:12px}
+  #arena .arena-actions{gap:5px}
+  #arena .arena-actions button{padding:7px 8px;font-size:.75rem;min-height:36px}
+  #arena .arena-mode-switch{grid-template-columns:1fr;gap:8px}
+  #arena .arena-mode-card{min-height:62px;padding:9px 10px}
+  #arena .arena-mode-icon{width:38px;height:38px}
+  #arena .arena-export-tools{align-items:end;flex-wrap:nowrap}
+  #arena .arena-export-tools .arena-field{flex:1 1 auto}
+  #arena .arena-export-tools>button{font-size:.75rem;padding:8px}
+  #arena .arena-duel-frame{height:max(420px,calc(100dvh - 170px))}
+}
+@media(max-width:400px){
+  #arena .arena-export-tools{display:grid;grid-template-columns:1fr}
+  #arena .arena-export-tools>button{justify-self:start;min-height:34px}
+}
+@media(orientation:landscape) and (max-height:600px){
+  #arena .arena-duel-table.arena-focus{padding-top:calc(36px + env(safe-area-inset-top))}
+  body.arena-focus-active #arena .arena-focus-bar{height:calc(36px + env(safe-area-inset-top))}
+  body.arena-focus-active #arena .arena-focus-bar .arena-exit-focus{min-height:28px}
+}
+@media(prefers-reduced-motion:reduce){#arena .arena-mode-card{transition:none}}

@@ -2,11 +2,21 @@
 const Arena = (()=>{
   const key='arena-journal-v1', outcomes={win:'Vittoria',loss:'Sconfitta',draw:'Pareggio'}, clients={omega:'YGO Omega',edo:'EDOPro',nexus:'Dueling Nexus',book:'Duelingbook',master:'Master Duel',table:'Tavolo / altro'};
   let selected='', filter='', client='omega', mode='duel';
-  let controls, table, frameSizeObserver, focusMode=false, bridgeListener=null;
-  function leaveFocus(){focusMode=false;table?.classList.remove('arena-focus');document.body.classList.remove('arena-focus-active');const b=controls?.querySelector('.arena-expand');if(b)b.textContent='Espandi tavolo';}
+  let controls, table, frameSizeObserver, focusMode=false, bridgeListener=null, duelActive=false, frameReady=false, lastDeckMessage='';
+  function leaveFocus(){focusMode=false;table?.classList.remove('arena-focus');document.body.classList.remove('arena-focus-active');}
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&focusMode)leaveFocus()});
   const el=(tag,cls='',str='')=>{const n=document.createElement(tag);if(cls)n.className=cls;if(str)n.textContent=str;return n};
   const button=(str,fn,cls='secondary')=>{const n=el('button',cls,str);n.type='button';n.onclick=fn;return n};
+  function arenaIcon(name) {
+    const paths={
+      bot:'M12 8V4H8 M4 10a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z M2 14h2 M20 14h2 M9 13v2 M15 13v2',
+      users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75'
+    };
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');
+    svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');
+    const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',paths[name]);svg.append(path);return svg;
+  }
   const link=(str,url)=>{const a=el('a','arena-link',str);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
   function read(){try{const data=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(data)?data.filter(e=>e&&typeof e.id==='string'&&typeof e.deck==='string'&&typeof e.name==='string'&&Object.hasOwn(outcomes,e.result)&&Object.hasOwn(clients,e.client)&&Number.isFinite(e.date)):[]}catch{return []}}
   function save(entries){localStorage.setItem(key,JSON.stringify(entries))}
@@ -41,24 +51,26 @@ const Arena = (()=>{
       return;
     }
 
-    const tools = el('div', 'arena-deck arena-toolbar');
+    const tools = el('div', 'arena-workspace');
     const picker = selectField('Mazzo del profilo', decks.length ? decks.map(d => [d.id, d.name]) : [['', 'Nessun mazzo']], selected);
     let deck = decks.find(d => d.id === selected);
-    const status = el('p','arena-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+    const status = el('p','arena-status',table.firstElementChild ? lastDeckMessage || 'Tavolo aperto.' : 'Scegli una modalità per aprire il tavolo.');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+    const setStatus=message=>{lastDeckMessage=message;status.textContent=message};
     const transfer = () => {
       const frame = table.querySelector('iframe');
       if (!frame || !deck) return;
       const parts = api.sections(deck);
-      if (!parts.main.length) {status.textContent='Questo mazzo non contiene carte.';return;}
+      if (!parts.main.length) {setStatus('Questo mazzo non contiene carte.');return;}
       const valid = Object.fromEntries(['main','extra','side'].map(zone=>[zone,parts[zone].map(Number)]));
       frame.contentWindow?.postMessage({type:'duello-arena.import-deck',version:1,deck:{sourceId:deck.id,name:deck.name,...valid}},new URL(service).origin);
-      status.textContent='Trasferimento di «'+deck.name+'» in corso…';
+      setStatus('Trasferimento di «'+deck.name+'» in corso…');
     };
     if (bridgeListener) window.removeEventListener('message',bridgeListener);
     bridgeListener=event=>{
       if(event.origin!==new URL(service).origin||event.source!==table.querySelector('iframe')?.contentWindow)return;
-      if(event.data?.type==='duello-arena.bridge-ready')transfer();
-      if(event.data?.type==='duello-arena.deck-ready'||event.data?.type==='duello-arena.deck-error')status.textContent=String(event.data.message||'') .slice(0,200);
+      if(event.data?.type==='duello-arena.bridge-ready'){frameReady=true;transfer();}
+      if(event.data?.type==='duello-arena.duel-state')duelActive=event.data.active===true;
+      if(event.data?.type==='duello-arena.deck-ready'||event.data?.type==='duello-arena.deck-error')setStatus(String(event.data.message||'').slice(0,200));
     };
     window.addEventListener('message',bridgeListener);
     const download = button('Esporta YDK', () => api.exportYdk(deck));
@@ -69,14 +81,21 @@ const Arena = (()=>{
       download.disabled = !deck?.cards.length;
       if(table.firstElementChild)transfer();
     };
+    function enterFocus() {
+      if(!table.firstElementChild)return;
+      focusMode=true;table.classList.add('arena-focus');document.body.classList.add('arena-focus-active');
+      table.querySelector('iframe')?.focus({preventScroll:true});
+    }
     const modes = new Map([
-      ['allenamento', 'Contro il bot'],
-      ['duel', 'Multigiocatore']
+      ['allenamento', ['Contro il bot','Allenati con il tuo mazzo','bot']],
+      ['duel', ['Multigiocatore','Crea o raggiungi una stanza','users']]
     ]);
     function chooseMode(route) {
+      if(table.dataset.route && table.dataset.route!==route && duelActive &&
+        !confirm('Hai un duello in corso. Vuoi cambiare modalità?'))return;
       table.hidden = false;
-      panel.querySelector('.arena-welcome')?.remove();
       if (table.dataset.route !== route) {
+        frameReady=false;duelActive=false;
         frameSizeObserver?.disconnect();
         const frame = el('iframe', 'arena-duel-frame');
         frame.title = 'Tavolo di Duello Teca';
@@ -100,44 +119,60 @@ const Arena = (()=>{
         frameSizeObserver = new ResizeObserver(sendSize);
         frameSizeObserver.observe(frame);
         table.dataset.route = route;
-      }
+        setStatus('Apertura del tavolo…');
+      } else if(frameReady)transfer();
       fullscreen.disabled=false;
-      table.firstElementChild.focus();
+      loadDeck.hidden=false;
+      actions.hidden=false;
       for (const [mode, control] of modeButtons) {
         control.setAttribute('aria-pressed', String(mode === route));
       }
+      if(matchMedia('(max-width: 760px)').matches)enterFocus();
+      else {table.scrollIntoView({block:'nearest',behavior:'smooth'});table.querySelector('iframe')?.focus({preventScroll:true});}
     }
-    const modeButtons = Array.from(modes, ([route, label]) => {
-      const control = button(label, () => chooseMode(route), 'secondary');
+    const modeButtons = Array.from(modes, ([route, [label, description, icon]]) => {
+      const control = button('', () => chooseMode(route), 'arena-mode-card');
+      const mark=el('span','arena-mode-icon');mark.append(arenaIcon(icon));
+      const copy=el('span','arena-mode-copy');copy.append(el('strong','',label),el('small','',description));
+      control.append(mark,copy,el('span','arena-mode-arrow','›'));control.lastElementChild.setAttribute('aria-hidden','true');
       control.setAttribute('aria-pressed', String(table.dataset.route === route));
       return [route, control];
     });
     const modesBar=el('div','arena-mode-switch');
     modesBar.append(...modeButtons.map(([,control])=>control));
     const deckBar=el('div','arena-export-tools');deckBar.append(picker.field,download);
-    const loadDeck=button('Carica in Arena',()=>{if(!table.firstElementChild)chooseMode('allenamento');else transfer();});
+    const loadDeck=button('Sincronizza mazzo',()=>transfer());
+    loadDeck.hidden=!table.firstElementChild;
     loadDeck.disabled=!deck?.cards.length;
     picker.input.addEventListener('change',()=>{loadDeck.disabled=!deck?.cards.length});
     const deckDetails=el('small','arena-deck-summary');const updateDeck=()=>{const parts=deck?api.sections(deck):null;deckDetails.textContent=parts?parts.main.length+' Main · '+parts.extra.length+' Extra · '+parts.side.length+' Side':'Nessun mazzo salvato'};updateDeck();picker.input.addEventListener('change',updateDeck);picker.field.append(deckDetails);
-    const fullscreen=button('Espandi tavolo',()=>{if(!table.firstElementChild)return;focusMode=!focusMode;table.classList.toggle('arena-focus',focusMode);document.body.classList.toggle('arena-focus-active',focusMode);fullscreen.textContent=focusMode?'Riduci tavolo':'Espandi tavolo';});
-    const exitFocus=button('Riduci tavolo',leaveFocus,'secondary arena-exit-focus');
+    const fullscreen=button('Espandi tavolo',enterFocus);
+    const focusBar=el('div','arena-focus-bar');
+    const focusTitle=el('span','','Arena · Tavolo di gioco');
+    const exitFocus=button('Torna alla pagina',()=>{
+      leaveFocus();
+      modesBar.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+    },'secondary arena-exit-focus');
+    focusBar.append(focusTitle,exitFocus);
     fullscreen.classList.add('arena-expand');
-    panel.append(exitFocus);
+    panel.append(focusBar);
     fullscreen.disabled=!table.firstElementChild;
-    tools.append(modesBar,deckBar,loadDeck,fullscreen);
+    const modeHeading=el('div','arena-mode-heading','Modalità di gioco');
+    const actions=el('div','arena-table-actions');actions.append(loadDeck,fullscreen);actions.hidden=!table.firstElementChild;
+    tools.append(deckBar,modeHeading,modesBar,actions);
     panel.append(tools,status);
-    if(!table.firstElementChild){const welcome=el('div','arena-welcome');welcome.append(el('h2','','Scegli il tuo duello'),el('p','','Seleziona un mazzo del profilo e scegli allenamento o multigiocatore: verrà trasferito direttamente al simulatore.'));panel.append(welcome);}
 
   }
   function render(root,decks,api){
     if(!root)return;
     if (controls?.parentElement !== root) {
+      leaveFocus();
+      frameReady=false;duelActive=false;lastDeckMessage='';
       controls = el('div','arena-controls');
       table = el('div', 'arena-duel-table');
       table.hidden = true;
       root.replaceChildren(controls, table);
     }
-    leaveFocus();
     mode='duel';
     table.hidden = !table.firstElementChild;
     root = controls;
