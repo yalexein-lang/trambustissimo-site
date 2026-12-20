@@ -56,6 +56,18 @@ const Arena = (()=>{
     let deck = decks.find(d => d.id === selected);
     const status = el('p','arena-status',table.firstElementChild ? lastDeckMessage || 'Tavolo aperto.' : 'Scegli una modalità per aprire il tavolo.');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
     const setStatus=message=>{lastDeckMessage=message;status.textContent=message};
+    const publishOpponents = () => {
+      const frame=table.querySelector('iframe');
+      if(!frame)return;
+      const profiles=decks.flatMap(d=>{
+        try {
+          const parts=api.sections(d), main=parts.main.map(Number), extra=parts.extra.map(Number), side=parts.side.map(Number);
+          if(main.length<40||main.length>60||extra.length>15||side.length>15)return [];
+          return [{id:String(d.id),name:String(d.name),main,extra,side}];
+        } catch {return []}
+      });
+      frame.contentWindow?.postMessage({type:'duello-arena.opponent-decks',decks:profiles},new URL(service).origin);
+    };
     const transfer = () => {
       const frame = table.querySelector('iframe');
       if (!frame) return;
@@ -73,7 +85,7 @@ const Arena = (()=>{
     if (bridgeListener) window.removeEventListener('message',bridgeListener);
     bridgeListener=event=>{
       if(event.origin!==new URL(service).origin||event.source!==table.querySelector('iframe')?.contentWindow)return;
-      if(event.data?.type==='duello-arena.bridge-ready'){frameReady=true;transfer();}
+      if(event.data?.type==='duello-arena.bridge-ready'){frameReady=true;publishOpponents();transfer();}
       if(event.data?.type==='duello-arena.duel-state')duelActive=event.data.active===true;
       if(event.data?.type==='duello-arena.deck-ready'||event.data?.type==='duello-arena.deck-error'){
         if(event.data.requestId!==undefined&&event.data.requestId!==transferId)return;
@@ -81,6 +93,7 @@ const Arena = (()=>{
       }
     };
     window.addEventListener('message',bridgeListener);
+    if(frameReady)publishOpponents();
     const download = button('Esporta YDK', () => api.exportYdk(deck));
     download.disabled = !deck?.cards.length;
     picker.input.onchange = () => {
