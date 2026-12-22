@@ -2,7 +2,7 @@ if(typeof document==='undefined'){
 const SNAP='duello-yugioh-offline-snapshot-v1', RUNTIME='duello-yugioh-runtime-v1';
 const manifest={id:'/yugioh/',name:'Duello Teca',short_name:'Duello Teca',start_url:'/yugioh/',scope:'/yugioh/',display:'standalone',background_color:'#17171b',theme_color:'#20232f',icons:[{src:'/yugioh/app.js?icon=192',sizes:'192x192',type:'image/svg+xml',purpose:'any'},{src:'/yugioh/app.js?icon=512',sizes:'512x512',type:'image/svg+xml',purpose:'any'}]};
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));self.addEventListener('activate',e=>e.waitUntil((async()=>{const c=await caches.open(SNAP);const price=self.location.origin+'/yugioh/__duello_prices__';if(!await c.match(price)){const keys=await c.keys();const k=keys.find(k=>new URL(k.url).pathname==='/yugioh/catalog.js');if(k){try{const r=await c.match(k);const m=(await r.text()).match(/window\.cardmarketSnapshot\s*=\s*(\{[^\n]+\});/);if(m){const v=JSON.parse(m[1]);if(v.cards)await c.put(price,new Response(JSON.stringify(v),{headers:{'Content-Type':'application/json'}}))}}catch{}}}await self.clients.claim()})()));
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).pathname.startsWith('/api/profile'))return;const u=new URL(e.request.url);if(u.origin===self.location.origin&&u.pathname==='/yugioh/app.js'&&u.searchParams.has('manifest')){e.respondWith(new Response(JSON.stringify(manifest),{headers:{'Content-Type':'application/manifest+json'}}));return}if(u.origin===self.location.origin&&u.pathname==='/yugioh/app.js'&&u.searchParams.has('icon')){e.respondWith(new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#20232f"/><rect x="144" y="91" width="224" height="330" rx="18" fill="#332c42" stroke="#e6c997" stroke-width="12"/><path d="M256 150L320 256L256 362L192 256Z" fill="#e6c997"/></svg>',{headers:{'Content-Type':'image/svg+xml'}}));return}e.respondWith((async()=>{const snap=await caches.open(SNAP);const saved=e.request.cache==='reload'?null:await snap.match(e.request,{ignoreSearch:e.request.mode==='navigate'});const shell=u.origin===self.location.origin&&['/yugioh/','/yugioh/index.html','/yugioh/app.js','/yugioh/style.css','/yugioh/catalog.js'].includes(u.pathname);if(saved&&!shell)return saved;if(!saved&&e.request.cache!=='reload'&&e.request.destination==='image'&&u.hostname==='images.ygoprodeck.com'&&/^\/images\/cards_small\/\d+\.jpg$/.test(u.pathname)){const full=new URL(u);full.pathname=full.pathname.replace('/cards_small/','/cards/');const original=await snap.match(full.href);if(original){try{if(original.type!=='opaque'&&typeof OffscreenCanvas!=='undefined'){const bitmap=await createImageBitmap(await original.clone().blob());const w=Math.min(240,bitmap.width),h=Math.round(bitmap.height*w/bitmap.width);const canvas=new OffscreenCanvas(w,h);canvas.getContext('2d').drawImage(bitmap,0,0,w,h);bitmap.close();const blob=await canvas.convertToBlob({type:'image/jpeg',quality:.85});return new Response(blob,{headers:{'Content-Type':'image/jpeg'}})}}catch{}return original;}}const cache=await caches.open(RUNTIME);try{const r=await fetch(e.request);if(r.ok&&e.request.destination!=='image'&&u.origin===self.location.origin&&shell){try{await cache.put(e.request,r.clone())}catch{}}return r}catch(err){const r=await cache.match(e.request)||saved;if(r)return r;throw err}})())});
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).pathname.startsWith('/api/profile'))return;const u=new URL(e.request.url);if(u.origin===self.location.origin&&u.pathname==='/yugioh/app.js'&&u.searchParams.has('manifest')){e.respondWith(new Response(JSON.stringify(manifest),{headers:{'Content-Type':'application/manifest+json'}}));return}if(u.origin===self.location.origin&&u.pathname==='/yugioh/app.js'&&u.searchParams.has('icon')){e.respondWith(new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#20232f"/><rect x="144" y="91" width="224" height="330" rx="18" fill="#332c42" stroke="#e6c997" stroke-width="12"/><path d="M256 150L320 256L256 362L192 256Z" fill="#e6c997"/></svg>',{headers:{'Content-Type':'image/svg+xml'}}));return}e.respondWith((async()=>{const snap=await caches.open(SNAP);const saved=e.request.cache==='reload'?null:await snap.match(e.request,{ignoreSearch:e.request.mode==='navigate'});const shell=u.origin===self.location.origin&&['/yugioh/','/yugioh/index.html','/yugioh/app.js','/yugioh/style.css','/yugioh/catalog.js','/yugioh/collection-text.js'].includes(u.pathname);if(saved&&!shell)return saved;if(!saved&&e.request.cache!=='reload'&&e.request.destination==='image'&&u.hostname==='images.ygoprodeck.com'&&/^\/images\/cards_small\/\d+\.jpg$/.test(u.pathname)){const full=new URL(u);full.pathname=full.pathname.replace('/cards_small/','/cards/');const original=await snap.match(full.href);if(original){try{if(original.type!=='opaque'&&typeof OffscreenCanvas!=='undefined'){const bitmap=await createImageBitmap(await original.clone().blob());const w=Math.min(240,bitmap.width),h=Math.round(bitmap.height*w/bitmap.width);const canvas=new OffscreenCanvas(w,h);canvas.getContext('2d').drawImage(bitmap,0,0,w,h);bitmap.close();const blob=await canvas.convertToBlob({type:'image/jpeg',quality:.85});return new Response(blob,{headers:{'Content-Type':'image/jpeg'}})}}catch{}return original;}}const cache=await caches.open(RUNTIME);try{const r=await fetch(e.request);if(r.ok&&e.request.destination!=='image'&&u.origin===self.location.origin&&shell){try{await cache.put(e.request,r.clone())}catch{}}return r}catch(err){const r=await cache.match(e.request)||saved;if(r)return r;throw err}})())});
 }else{
 "use strict";
 
@@ -2201,12 +2201,94 @@ function parseYdke(text){const parts=text.trim().slice(7).split('!');if(parts.le
 function encodeYdke(sections){return 'ydke://'+['main','extra','side'].map(k=>{const bytes=new Uint8Array(sections[k].length*4),view=new DataView(bytes.buffer);sections[k].forEach((id,i)=>{const n=Number(id);if(!Number.isInteger(n)||n<1||n>4294967295)throw Error('ID non compatibile con YDKE');view.setUint32(i*4,n,true)});return btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(''))}).join('!')+'!'}
 function shareYdke(group){try{const panel=item('div','transfer-panel transfer-import'),value=item('textarea');value.value=encodeYdke(deckSections(group));value.readOnly=true;value.rows=4;value.setAttribute('aria-label','Codice YDKE');panel.append(item('p','transfer-intro','URL YDKE da incollare in un simulatore compatibile.'),value,control('Copia URL','primary',async()=>{try{await navigator.clipboard.writeText(value.value);announce('URL copiato')}catch{value.select()}}));openDialog('Esporta YDKE',panel)}catch(e){announce(e.message)}}
 function importGroupDialog(){const panel=item('div','transfer-panel transfer-import'),file=item('input'),paste=item('textarea'),name=item('input'),kind=item('select'),status=item('p','result-count');file.type='file';file.accept='.ydk,.json,.txt';paste.placeholder='Incolla un link Omega, URL ydke:// o testo YDK';name.placeholder='Nome della raccolta (facoltativo)';kind.append(new Option('Mazzo','deck'),new Option('Collezione','collection'));const field=(label,node)=>{const wrap=item('label','transfer-field');wrap.append(item('span','',label),node);return wrap};paste.rows=3;status.setAttribute('role','status');panel.append(item('p','transfer-intro','YDK · YDKE · JSON · link Omega'),field('File',file),field('Oppure incolla un codice',paste),field('Nome facoltativo',name),field('Tipo di raccolta',kind),status,control('Importa','primary',async()=>{try{const f=file.files[0];if((!f&&!paste.value.trim())||f?.size>2000000)throw Error('Seleziona un file fino a 2 MB.');let text=paste.value.trim()||await f.text();if(text.length>2000000)throw Error('Testo troppo lungo: massimo 2 MB');if(text.startsWith('https://omega.duelistsunite.org/')){const u=new URL(text);if(u.pathname!=='/deck-builder'||!u.searchParams.get('d')?.startsWith('ydke://'))throw Error('Link Omega non supportato');text=u.searchParams.get('d')}let g,slots=[],prints={};if(text.trim().startsWith('{')){const b=JSON.parse(text);if(b.format!=='duello-teca-group-v1')throw Error('Formato JSON non riconosciuto');g=b.group;slots=b.slots;prints=b.prints}else{const ydk=text.trim().startsWith('ydke://')?parseYdke(text):parseYdk(text);g={name:f?f.name.replace(/\.[^.]+$/,''):'Mazzo importato',kind:kind.value,cards:[...ydk.main,...ydk.extra,...ydk.side],ydk}}if(!g||!Array.isArray(g.cards)||!g.cards.length||g.cards.length>10000||g.cards.some(id=>!/^\d{1,12}$/.test(String(id))))throw Error('Carte non valide');const unknown=[...new Set(g.cards.map(String))].filter(id=>!catalog?.byId.has(id));if(unknown.length&&!confirm(unknown.length+' ID non presenti nel catalogo. Conservarli comunque?'))return;const next={id:crypto.randomUUID(),name:(name.value.trim()||String(g.name||'Importazione')).slice(0,100),kind:g.kind==='deck'?'deck':'collection',cards:g.cards.map(String)};if(g.ydk&&['main','extra','side'].every(k=>Array.isArray(g.ydk[k])&&g.ydk[k].every(id=>typeof id==='string'&&/^\d{1,12}$/.test(id))))next.ydk=g.ydk;if(Array.isArray(slots)&&slots.length<=10000&&slots.every(id=>id===null||next.cards.includes(String(id)))){localStorage.setItem('duello-binder-'+next.id,JSON.stringify(slots));const safe={};for(const [i,p] of Object.entries(prints||{})){if(p&&slots[i]===p.id)safe[i]={id:p.id,edition:String(p.edition||'').slice(0,200),quantity:Math.max(1,Math.min(999,Math.floor(Number(p.quantity)||1))),condition:String(p.condition||'').slice(0,20),language:String(p.language||'').slice(0,20)}}localStorage.setItem('duello-binder-prints-'+next.id,JSON.stringify(safe))}updateCollections([...collections,next],'Raccolta importata');dialog.close()}catch(e){status.textContent=e.message}}));openDialog('Importa mazzo o collezione',panel)}
+function showCollectionTextExport(group) {
+  const panel = item('div', 'transfer-panel transfer-import');
+  const language = item('select'), scope = item('select'), preview = item('textarea');
+  const status = item('p', 'result-count'), feedback = item('p', 'result-count');
+  status.setAttribute('role', 'status');
+  feedback.setAttribute('role', 'status');
+  language.append(new Option('Cardmarket · nomi inglesi', 'cardmarket'), new Option('Testo italiano', 'italian'));
+  scope.append(new Option('Tutte le carte', 'all'), new Option('Main Deck', 'main'),
+    new Option('Extra Deck', 'extra'), new Option('Side Deck', 'side'));
+  preview.readOnly = true;
+  preview.rows = 12;
+  preview.wrap = 'off';
+  preview.setAttribute('aria-label', 'Anteprima del testo da esportare');
+  const field = (label, node) => {
+    const wrap = item('label', 'transfer-field');
+    wrap.append(item('span', '', label), node);
+    return wrap;
+  };
+  let result = null;
+  const copy = control('Copia testo', 'primary', async () => {
+    if (!result || result.missing.length || !result.text) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw Error('Appunti non disponibili');
+      await navigator.clipboard.writeText(result.text);
+      feedback.textContent = 'Testo copiato negli appunti.';
+    } catch {
+      preview.focus();
+      preview.select();
+      try {
+        feedback.textContent = document.execCommand('copy')
+          ? 'Testo copiato negli appunti.' : 'Testo selezionato. Usa Copia dal menu del browser.';
+      } catch {
+        feedback.textContent = 'Testo selezionato. Usa Copia dal menu del browser.';
+      }
+    }
+  });
+  const download = control('Scarica .txt', 'secondary', () => {
+    if (!result || result.missing.length || !result.text) return;
+    const url = URL.createObjectURL(new Blob([result.text + '\n'], { type: 'text/plain;charset=utf-8' }));
+    const link = item('a');
+    link.href = url;
+    link.download = (group.name.replace(/[^\p{L}\p{N} _-]/gu, '_') || 'collezione') + '.txt';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    feedback.textContent = 'File di testo preparato.';
+  });
+  function refresh() {
+    feedback.textContent = '';
+    result = null;
+    try {
+      if (!catalog || !window.DuelloCollectionText) throw Error('Catalogo non disponibile.');
+      let slots = [], prints = {};
+      if (group.kind !== 'deck') {
+        slots = JSON.parse(localStorage.getItem('duello-binder-' + group.id) || '[]');
+        prints = JSON.parse(localStorage.getItem('duello-binder-prints-' + group.id) || '{}');
+        if (!Array.isArray(slots) || !prints || typeof prints !== 'object') throw Error('Dati del raccoglitore non leggibili.');
+      }
+      const ids = group.kind === 'deck' && scope.value !== 'all'
+        ? deckSections(group)[scope.value] : group.cards;
+      result = window.DuelloCollectionText.format({
+        ids, slots, prints, language: language.value, lookup: id => catalog.byId.get(id)
+      });
+      preview.value = result.text;
+      status.textContent = result.total + ' copie · ' + result.distinct + ' nomi' +
+        (result.missing.length ? ' · ' + result.missing.reduce((n, r) => n + r.quantity, 0) +
+          ' copie senza nome disponibile. Verifica il catalogo o cambia lingua.' : '');
+    } catch (error) {
+      preview.value = '';
+      status.textContent = error.message || 'Impossibile leggere la collezione.';
+    }
+    copy.disabled = download.disabled = !result?.text || Boolean(result.missing.length);
+  }
+  language.addEventListener('change', refresh);
+  scope.addEventListener('change', refresh);
+  panel.append(item('p', 'transfer-intro', group.name + ' · una riga per carta con quantità'), field('Formato', language));
+  if (group.kind === 'deck') panel.append(field('Sezione', scope));
+  panel.append(field('Anteprima', preview), status, copy, download, feedback,
+    control('Indietro', 'secondary', () => openTransferMenu(group)));
+  refresh();
+  openDialog('Esporta come testo', panel);
+}
 function openTransferMenu(group){
   const panel=item('div','transfer-panel');
   panel.append(item('p','transfer-intro',group.name+' · '+group.cards.length+' carte'));
   const add=(title,desc,tag,fn)=>{const button=control('','transfer-option',fn),copy=item('span','transfer-option-copy');copy.append(item('strong','',title),item('small','',desc));button.append(item('span','transfer-format',tag),copy,item('span','transfer-arrow','↗'));panel.append(button)};
   add('File mazzo','Omega, EDOPro, YGOPRODeck','YDK',()=>downloadGroup(group,'ydk'));
   add('Backup raccolta','Edizioni, quantità e raccoglitore','JSON',()=>downloadGroup(group,'json'));
+  add('Testo / Cardmarket','Copia o scarica le carte con le quantità','TXT',()=>showCollectionTextExport(group));
   if(group.kind==='deck'){add('Codice condivisibile','Copia il mazzo negli appunti','YDKE',()=>shareYdke(group));add('Apri in Omega','Deck Builder esterno','Ω',()=>{try{const url=new URL('https://omega.duelistsunite.org/deck-builder');url.searchParams.set('copy','');url.searchParams.set('d',encodeYdke(deckSections(group)));window.open(url.href,'_blank','noopener,noreferrer')}catch(e){announce(e.message)}})}
   openDialog('Esporta raccolta',panel);
 }
@@ -2705,7 +2787,7 @@ select("#random-card").addEventListener("click",()=>{if(deck.length<2)return;con
 
 const offlineCacheName='duello-yugioh-offline-snapshot-v1';
 if(window.caches)caches.open(offlineCacheName).then(c=>c.match(location.origin+'/yugioh/__duello_prices__')).then(r=>r?.json()).then(s=>{if(s?.cards){window.cardmarketSnapshot=s;renderMarketStrip()}}).catch(console.warn);
-if('serviceWorker' in navigator)navigator.serviceWorker.register('/yugioh/app.js?worker=27.1').then(async()=>{await navigator.serviceWorker.ready;const attach=()=>{if(!document.querySelector('link[rel=manifest]')){const link=document.createElement('link');link.rel='manifest';link.href='/yugioh/app.js?manifest=1';document.head.append(link)}};if(navigator.serviceWorker.controller)attach();else navigator.serviceWorker.addEventListener('controllerchange',attach,{once:true})}).catch(console.warn);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/yugioh/app.js?worker=27.2').then(async()=>{await navigator.serviceWorker.ready;const attach=()=>{if(!document.querySelector('link[rel=manifest]')){const link=document.createElement('link');link.rel='manifest';link.href='/yugioh/app.js?manifest=1';document.head.append(link)}};if(navigator.serviceWorker.controller)attach();else navigator.serviceWorker.addEventListener('controllerchange',attach,{once:true})}).catch(console.warn);
 function mergeSyncValue(key,local,remote,base){
  const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);const merge=(a,b,c)=>{if(eq(a,b))return a;if(eq(a,c))return b;if(eq(b,c))return a;throw Error('Conflitto')};
  const sets=(a,b,c)=>{if(![a,b,c].every(Array.isArray))throw Error('Formato');const result=[];for(const id of new Set([...c,...a,...b]))if(merge(a.includes(id),b.includes(id),c.includes(id)))result.push(id);return result};
