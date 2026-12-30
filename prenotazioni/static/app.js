@@ -152,7 +152,7 @@ function slotCard(s,compact=false){
   const status=s.my_booking?'Prenotato da te':statusLabels[s.status]||'Non prenotabile';
   const places=s.status==='available'?`${Math.max(0,capacity-s.booked)} ${capacity-s.booked===1?'posto libero':'posti liberi'}`:'';
   return `<button type="button" class="calendar-slot status-${esc(s.status)} ${compact?'compact':''}" data-action="slot" data-id="${s.id}">
-    <strong>${fmtTime(s.start)}–${fmtTime(s.end)}</strong><span class="slot-subject">${esc(s.subject)}</span>
+    <strong>${fmtTime(s.start)}–${fmtTime(s.end)}</strong><span class="slot-subject">${esc(s.subject)}</span>${!teacher&&s.status==='available'&&s.duration_options?.length?`<span class="slot-places">${s.duration_options.join(' / ')} min</span>`:''}
     <span class="slot-status">${esc(status)}</span>
     ${teacher?`<span class="slot-people">${s.booked}/${capacity} posti</span>`:`${places?`<span class="slot-places">${esc(places)}</span>`:''}${s.status!=='past'?otherStudents(s):''}`}
   </button>`;
@@ -208,36 +208,35 @@ async function calendarView(view){
       ${mode==='month'?`<div class="month-weekdays">${['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(d=>`<span>${d}</span>`).join('')}</div>`:''}
       <div class="calendar-days">${range.days.map(d=>calendarDay(d,mode==='month')).join('')}</div>
     </div>
-    <p class="help calendar-help">${teacher?'Apri una fascia per modificarla. La regola del giorno può chiudere le prenotazioni o impostare un limite per ogni fascia.':'Le fasce grigie non sono prenotabili. Gli altri studenti vedono solo il nome condiviso o il numero di iscritti.'} ${mode==='month'?'Il trattino indica un giorno senza fasce pubblicate.':''}</p>
+    <p class="help calendar-help">${teacher?'Apri Regola su qualsiasi data, anche sabato e domenica, per aprire o chiudere le prenotazioni.':'Scegli una fascia e la durata disponibile. Gli altri studenti vedono solo il nome condiviso o il numero di iscritti.'} ${mode==='month'?'Il trattino indica un giorno senza fasce pubblicate.':''}</p>
   </section>`;
 }
 function slotModal(id){
   const s=state.slots.find(x=>x.id===id);if(!s)return;const teacher=!studentView(),capacity=s.effective_capacity??s.capacity;
   const details=`<div class="notice">${icon('calendar')} ${esc(fmtStamp(s.start))} – ${fmtTime(s.end)}<br><strong>${esc(s.subject)}</strong>${s.level?' · '+esc(s.level):''}<br>${s.booked} di ${capacity} posti occupati
     ${!teacher?`<br>${esc(s.my_booking?'Prenotato da te':statusLabels[s.status])}${otherStudents(s)}`:''}</div>`;
-  if(teacher){showModal('Dettagli della fascia',`${details}<div class="divider"></div><div class="row-actions"><button class="btn btn-secondary" data-action="go-bookings" data-id="${s.id}">Prenotazioni</button><button class="btn btn-secondary" data-action="edit-slot" data-id="${s.id}">Modifica</button>${s.booked===0?`<button class="btn btn-danger" data-action="delete-slot" data-id="${s.id}">Elimina fascia</button>`:''}</div>`);return}
+  if(teacher){showModal('Dettagli della fascia',`${details}<div class="divider"></div><div class="row-actions"><button class="btn btn-secondary" data-action="go-bookings" data-id="${s.id}">Prenotazioni</button><button class="btn btn-secondary" data-action="edit-slot" data-id="${s.id}">Modifica</button>${s.start>new Date().toISOString()?`<button class="btn btn-secondary" data-action="slot-availability" data-id="${s.id}" data-open="${s.booking_open===0?'1':'0'}">${s.booking_open===0?'Riapri fascia':'Chiudi fascia'}</button>`:''}${s.booked===0?`<button class="btn btn-danger" data-action="delete-slot" data-id="${s.id}">Elimina fascia</button>`:''}</div><p class="help">Chiudere una fascia blocca le nuove prenotazioni, ma conserva quelle già confermate.${s.day_rule?.mode==='closed'?' Il giorno è chiuso: riaprilo dalla regola del giorno.':''}</p>`);return}
   if(state.preview||s.status!=='available'||s.my_booking){
     showModal('Dettagli della fascia',`${details}<p class="help">${state.preview?'Anteprima in sola lettura.':s.my_booking?'Hai già una prenotazione per questa fascia.':'Questa fascia non può essere prenotata.'}</p>`);return
   }
+  const choices=s.duration_options||[Math.round((Date.parse(s.end)-Date.parse(s.start))/60000)];
   showModal('Prenota la lezione',`${details}<div class="divider"></div><form data-form="book"><input type="hidden" name="slot_id" value="${s.id}">
+    <div class="field"><label for="lesson-duration">Durata della lezione</label><select id="lesson-duration" name="duration_minutes" required>${choices.map(d=>`<option value="${d}">${d===60?'1 ora':d===90?'1 ora e 30 minuti':d+' minuti'} · ${fmtTime(s.start)}–${fmtTime(new Date(Date.parse(s.start)+d*60000))}</option>`).join('')}</select></div>
     <div class="form-grid">${field('Nome','name','text','required maxlength="100" autocomplete="given-name"')}${field('Cognome','surname','text','required maxlength="100" autocomplete="family-name"')}</div>
-    ${field('Telefono (facoltativo)','phone','tel','maxlength="40" autocomplete="tel"','+39 …')}
-    ${field('Email (facoltativa)','email','email','maxlength="254" autocomplete="email"','nome@esempio.it')}
-    ${field('Materia o percorso di studi','studies','text','maxlength="200"','Es. Filosofia, secondo anno')}
-    <div class="field"><label for="notes">Note per il docente</label><textarea id="notes" name="notes" maxlength="1000" placeholder="Cosa vorresti approfondire?"></textarea></div>
+    ${field('Materia','studies','text','required maxlength="200"','Es. Filosofia, matematica')}
     <label class="check"><input type="checkbox" name="share_first_name" checked><span>Mostra il mio nome agli altri studenti invitati. Puoi togliere la spunta per mostrare solo il numero di iscritti.</span></label>
-    <label class="check"><input type="checkbox" name="consent" required><span>Confermo che cognome, contatti, materia e note saranno condivisi solo con il docente per gestire la prenotazione.</span></label>
+    <label class="check"><input type="checkbox" name="consent" required><span>Confermo che cognome e materia saranno visibili soltanto al docente.</span></label>
     ${errorBox()}${primary('Conferma prenotazione','check')}</form>`);
 }
 function dayRuleModal(day=state.date){
   if(day<today())return;
-  showModal('Regola del giorno',`<p class="muted">La regola vale per tutte le fasce della data scelta. Le prenotazioni esistenti vengono conservate.</p>
+  showModal('Regola del giorno',`<p class="muted">Apri o chiudi singolarmente la data scelta, anche nel fine settimana. Le prenotazioni esistenti vengono conservate.</p>
     <form data-form="day-rule"><div class="field"><label for="rule-day">Data</label><input id="rule-day" name="day" type="date" required min="${today()}" value="${esc(day)}"></div>
-    <div class="field"><label for="rule-policy">Prenotazioni simultanee</label><select id="rule-policy" name="policy">
-      <option value="inherit">Usa la capienza delle singole fasce</option><option value="closed">Nessuna prenotazione</option>
+    <div class="field"><label for="rule-policy">Disponibilità e prenotazioni simultanee</label><select id="rule-policy" name="policy">
+      <option value="inherit">Usa la capienza delle singole fasce</option><option value="open">Apri il giorno con l’orario settimanale</option><option value="closed">Chiudi il giorno (nessuna nuova prenotazione)</option>
       <option value="single">Una persona per fascia</option><option value="group">Più studenti per fascia</option></select></div>
     <div id="group-capacity" hidden>${field('Posti per fascia','capacity','number','min="2" max="50" value="2"')}</div>
-    ${errorBox()}<button class="btn btn-primary full" type="submit" disabled>Salva regola</button></form>`);
+    ${errorBox()}<button class="btn btn-primary full" type="submit" disabled>Salva regola</button><button type="button" class="btn btn-secondary full" data-action="custom-day-slots">Aggiungi orari personalizzati</button></form>`);
   loadDayRule(modalContent.querySelector('form'));
 }
 async function loadDayRule(form){
@@ -263,7 +262,7 @@ async function weeklyModal(){
     ${field('Livello (facoltativo)','level','text',`maxlength="100" value="${esc(rule.level)}"`)}
     <p class="help">Gli studenti indicano la materia e le note quando prenotano. Per una singola data usa Regola del giorno.</p>${errorBox()}${primary('Salva orario settimanale','check')}</form>`);
 }
-function newSlot(){let day=state.date>=today()?state.date:today();showModal('Aggiungi disponibilità',`<p class="muted">Dividi un intervallo in lezioni prenotabili. Puoi ripeterlo ogni settimana.</p><form data-form="slot"><div class="form-grid">${field('Data','day','date',`required min="${today()}" value="${day}"`)}${field('Posti per lezione','capacity','number','required min="1" max="50" value="1"')}</div><div class="form-grid">${field('Inizio disponibilità','start','time','required value="15:00"')}${field('Fine disponibilità','end','time','required value="18:00"')}</div><div class="form-grid">${field('Durata lezione (minuti)','duration_minutes','number','required min="1" max="480" value="60"')}${field('Ripeti per N settimane','weeks','number','required min="1" max="12" value="1"')}</div>${field('Materia / attività','subject','text','required maxlength="100"','Es. Filosofia della mente')}${field('Livello','level','text','maxlength="100"','Es. Università, liceo')}<p class="help">La durata deve dividere esattamente l’intervallo. Massimo 96 fasce per salvataggio.</p>${errorBox()}${primary('Salva disponibilità','check')}</form>`)}
+function newSlot(selected=state.date){let day=selected>=today()?selected:today();showModal('Aggiungi disponibilità',`<p class="muted">Crea fasce per una data, anche sabato o domenica, senza cambiare l’orario settimanale.</p><form data-form="slot"><div class="form-grid">${field('Data','day','date',`required min="${today()}" value="${day}"`)}${field('Posti per lezione','capacity','number','required min="1" max="50" value="3"')}</div><div class="form-grid">${field('Inizio disponibilità','start','time','required value="15:00"')}${field('Fine disponibilità','end','time','required value="20:30"')}</div><div class="form-grid"><div class="field"><label for="custom-duration">Durata delle fasce</label><select id="custom-duration" name="duration_minutes"><option value="flex">60–90 minuti</option><option value="60">60 minuti</option><option value="90">90 minuti</option></select></div>${field('Ripeti per N settimane','weeks','number','required min="1" max="12" value="1"')}</div>${field('Materia / attività','subject','text','required maxlength="100" value="Lezione privata"')}${field('Livello','level','text','maxlength="100"','Es. Università, liceo')}<label class="check"><input type="checkbox" name="reopen" checked><span>Riapri le prenotazioni se il giorno è chiuso.</span></label><p class="help">L’intervallo deve essere divisibile nelle durate scelte. Massimo 96 fasce per salvataggio.</p>${errorBox()}${primary('Salva disponibilità','check')}</form>`)}
 function editSlot(id){const s=state.slots.find(x=>x.id===id);if(!s)return;const fixed=s.booked?'readonly':'';
   showModal('Modifica fascia',`<p class="muted">${s.booked?'La fascia ha prenotazioni. Orario e data restano invariati.':'Aggiorna i dettagli della fascia.'}</p><form data-form="edit-slot"><input type="hidden" name="id" value="${s.id}"><div class="form-grid">${field('Data','day','date',`required ${fixed} value="${localDateKey(s.start)}"`)}${field('Posti','capacity','number',`required min="1" max="50" value="${s.capacity}"`)}</div><div class="form-grid">${field('Inizio','start','time',`required ${fixed} value="${fmtTime(s.start)}"`)}${field('Fine','end','time',`required ${fixed} value="${fmtTime(s.end)}"`)}</div>${field('Materia / attività','subject','text',`required maxlength="100" value="${esc(s.subject)}"`)}${field('Livello','level','text',`maxlength="100" value="${esc(s.level)}"`)}${errorBox()}${primary('Salva modifiche','check')}</form>`)}
 function bookingCode(id){showModal('Codice di recupero',`<p class="muted">Conserva questo codice in privato. Permette di recuperare la prenotazione dopo l’uscita, usando lo stesso invito.</p><div class="copyline"><input id="booking-code" readonly value="${esc(id)}" aria-label="Codice di recupero"><button class="btn btn-secondary" data-action="copy" data-target="booking-code">Copia</button></div><div class="divider"></div><button class="btn btn-primary full" data-action="close">Fatto</button>`)}
@@ -330,6 +329,8 @@ document.addEventListener('click',async e=>{
     else if(a==='calendar-view'){state.view=b.dataset.view;await renderView()}
     else if(a==='calendar-day'){state.date=b.dataset.day;state.view='day';await renderView()}
     else if(a==='day-rule'){dayRuleModal(b.dataset.day)}
+    else if(a==='custom-day-slots'){newSlot(b.closest('form').elements.day.value)}
+    else if(a==='slot-availability'){const open=b.dataset.open==='1';await api('/slots/'+b.dataset.id+'/availability','POST',{open});closeModal();toast(open?'Fascia riaperta':'Fascia chiusa');await renderView()}
     else if(a==='weekly-availability'){await weeklyModal()}
     else if(a==='refresh')await renderView();else if(a==='slot')slotModal(Number(b.dataset.id));else if(a==='new-slot')newSlot();else if(a==='edit-slot')editSlot(Number(b.dataset.id));else if(a==='new-invite')inviteModal();
     else if(a==='booking-code')bookingCode(b.dataset.id);else if(a==='recover')recoverModal();
@@ -365,10 +366,10 @@ document.addEventListener('submit',async e=>{
     if(kind==='student-login'||kind==='teacher-login'){const d=await api('/login','POST',{key:body.key,role:kind==='teacher-login'?'teacher':'student'});await loggedIn(d)}
     else if(kind==='setup'){const d=await api('/setup','POST',body);await loggedIn(d);toast('Area docente configurata')}
     else if(kind==='weekly-availability'){body.enabled=form.elements.enabled.checked;body.days=new FormData(form).getAll('days').map(Number);body.capacity=Number(body.capacity);body.min_duration=Number(body.min_duration);body.max_duration=Number(body.max_duration);await api('/weekly-availability','POST',body);closeModal();toast('Orario settimanale aggiornato');await renderView()}
-    else if(kind==='slot'){body.capacity=Number(body.capacity);body.weeks=Number(body.weeks);body.duration_minutes=Number(body.duration_minutes);const d=await api('/slots','POST',body);state.date=body.day;closeModal();toast(d.skipped?`${d.count} fasce salvate, ${d.skipped} sovrapposte saltate`:`${d.count} fasce salvate`);await renderView()}
+    else if(kind==='slot'){body.capacity=Number(body.capacity);body.weeks=Number(body.weeks);if(body.duration_minutes!=='flex')body.duration_minutes=Number(body.duration_minutes);body.reopen=form.elements.reopen.checked;const d=await api('/slots','POST',body);state.date=body.day;closeModal();toast(d.skipped?`${d.count} fasce salvate, ${d.skipped} sovrapposte saltate`:`${d.count} fasce salvate`);await renderView()}
     else if(kind==='edit-slot'){body.capacity=Number(body.capacity);await api('/slots/'+body.id,'PATCH',body);state.date=body.day;closeModal();toast('Fascia aggiornata');await renderView()}
-    else if(kind==='day-rule'){const mode=body.policy==='inherit'?'inherit':body.policy==='closed'?'closed':'limit';const capacity=body.policy==='group'?Number(body.capacity):1;await api('/day-rules','POST',{day:body.day,mode,capacity});state.date=body.day;closeModal();toast('Regola del giorno salvata');await renderView()}
-    else if(kind==='book'){body.slot_id=Number(body.slot_id);body.consent=!!body.consent;body.share_first_name=!!body.share_first_name;const d=await api('/bookings','POST',body);closeModal();toast('Prenotazione confermata');state.tab='bookings';state.bookingSlot=null;await workspace();bookingCode(d.id)}
+    else if(kind==='day-rule'){const mode=['inherit','closed','open'].includes(body.policy)?body.policy:'limit';const capacity=body.policy==='group'?Number(body.capacity):1;await api('/day-rules','POST',{day:body.day,mode,capacity});state.date=body.day;closeModal();toast(mode==='open'?'Giornata aperta':'Regola del giorno salvata');await renderView()}
+    else if(kind==='book'){body.slot_id=Number(body.slot_id);body.duration_minutes=Number(body.duration_minutes);body.consent=!!body.consent;body.share_first_name=!!body.share_first_name;const d=await api('/bookings','POST',body);closeModal();toast('Prenotazione confermata');state.tab='bookings';state.bookingSlot=null;await workspace();bookingCode(d.id)}
     else if(kind==='recover'){await api('/bookings/recover','POST',body);closeModal();toast('Prenotazione recuperata');await renderView()}
     else if(kind==='invite'){const d=await api('/invites','POST',body);showModal('Chiave creata',`<p class="muted">Copia e conserva questa chiave. Non sarà mostrata di nuovo.</p><div class="copyline"><input id="new-key" readonly value="${esc(d.key)}" aria-label="Nuova chiave"><button class="btn btn-secondary" data-action="copy" data-target="new-key">Copia</button></div><div class="divider"></div><button class="btn btn-primary full" data-action="close">Fatto</button>`);await renderView()}
     else if(kind==='settings'){await api('/settings','POST',body);state.timezone=body.timezone;state.date=today();renderTop();toast('Profilo salvato');await renderView()}
