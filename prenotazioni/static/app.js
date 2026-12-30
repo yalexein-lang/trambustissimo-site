@@ -197,7 +197,7 @@ async function calendarView(view){
       <button class="btn btn-secondary" data-action="today">Oggi</button>
       <button class="icon-btn" data-action="next" aria-label="Periodo successivo">${icon('right')}</button>
       <button class="icon-btn" data-action="refresh" aria-label="Aggiorna calendario">↻</button>
-      ${teacher?`<button class="btn btn-primary" data-action="new-slot">${icon('plus')} Disponibilità</button>`:''}</div></div>
+      ${teacher?`<button class="btn btn-secondary" data-action="weekly-availability">${icon('settings')} Orario settimanale</button><button class="btn btn-primary" data-action="new-slot">${icon('plus')} Disponibilità</button>`:''}</div></div>
     <div class="calendar-toolbar"><div class="view-switch" role="group" aria-label="Vista calendario">
       ${modes.map(([v,label])=>`<button type="button" data-action="calendar-view" data-view="${v}" aria-pressed="${v===mode}" class="${v===mode?'active':''}">${label}</button>`).join('')}</div>
       <div class="date-jump"><label for="calendar-date">Vai alla data</label><input id="calendar-date" type="date" value="${esc(date)}" data-calendar-date></div>
@@ -252,6 +252,16 @@ async function loadDayRule(form){
 function updateRuleFields(form){
   const group=form.querySelector('#group-capacity'),active=form.elements.policy.value==='group';
   group.hidden=!active;form.elements.capacity.disabled=!active;
+}
+async function weeklyModal(){
+  const {rule}=await api('/weekly-availability');
+  const days=[[1,'Lun'],[2,'Mar'],[3,'Mer'],[4,'Gio'],[5,'Ven'],[6,'Sab'],[0,'Dom']];
+  showModal('Orario settimanale',`<p class="muted">Le disponibilità si ripetono automaticamente nei giorni selezionati per i prossimi 12 mesi. I giorni chiusi e le fasce già prenotate o modificate vengono rispettati.</p><form data-form="weekly-availability">
+    <label class="check"><input type="checkbox" name="enabled" ${rule.enabled?'checked':''}><span>Attiva orario settimanale</span></label>
+    <div class="field"><label>Giorni prenotabili</label><div class="row-actions">${days.map(([d,label])=>`<label class="check"><input type="checkbox" name="days" value="${d}" ${rule.days.includes(d)?'checked':''}>${label}</label>`).join('')}</div></div>
+    <div class="form-grid">${field('Inizio','start','time',`required value="${esc(rule.start)}"`)}${field('Fine','end','time',`required value="${esc(rule.end)}"`)}${field('Durata minima (minuti)','min_duration','number',`required min="15" max="240" value="${rule.min_duration}"`)}${field('Durata massima (minuti)','max_duration','number',`required min="15" max="240" value="${rule.max_duration}"`)}${field('Posti per fascia','capacity','number',`required min="1" max="50" value="${rule.capacity}"`)}${field('Materia / attività','subject','text',`required maxlength="100" value="${esc(rule.subject)}"`)}</div>
+    ${field('Livello (facoltativo)','level','text',`maxlength="100" value="${esc(rule.level)}"`)}
+    <p class="help">Gli studenti indicano la materia e le note quando prenotano. Per una singola data usa Regola del giorno.</p>${errorBox()}${primary('Salva orario settimanale','check')}</form>`);
 }
 function newSlot(){let day=state.date>=today()?state.date:today();showModal('Aggiungi disponibilità',`<p class="muted">Dividi un intervallo in lezioni prenotabili. Puoi ripeterlo ogni settimana.</p><form data-form="slot"><div class="form-grid">${field('Data','day','date',`required min="${today()}" value="${day}"`)}${field('Posti per lezione','capacity','number','required min="1" max="50" value="1"')}</div><div class="form-grid">${field('Inizio disponibilità','start','time','required value="15:00"')}${field('Fine disponibilità','end','time','required value="18:00"')}</div><div class="form-grid">${field('Durata lezione (minuti)','duration_minutes','number','required min="1" max="480" value="60"')}${field('Ripeti per N settimane','weeks','number','required min="1" max="12" value="1"')}</div>${field('Materia / attività','subject','text','required maxlength="100"','Es. Filosofia della mente')}${field('Livello','level','text','maxlength="100"','Es. Università, liceo')}<p class="help">La durata deve dividere esattamente l’intervallo. Massimo 96 fasce per salvataggio.</p>${errorBox()}${primary('Salva disponibilità','check')}</form>`)}
 function editSlot(id){const s=state.slots.find(x=>x.id===id);if(!s)return;const fixed=s.booked?'readonly':'';
@@ -320,6 +330,7 @@ document.addEventListener('click',async e=>{
     else if(a==='calendar-view'){state.view=b.dataset.view;await renderView()}
     else if(a==='calendar-day'){state.date=b.dataset.day;state.view='day';await renderView()}
     else if(a==='day-rule'){dayRuleModal(b.dataset.day)}
+    else if(a==='weekly-availability'){await weeklyModal()}
     else if(a==='refresh')await renderView();else if(a==='slot')slotModal(Number(b.dataset.id));else if(a==='new-slot')newSlot();else if(a==='edit-slot')editSlot(Number(b.dataset.id));else if(a==='new-invite')inviteModal();
     else if(a==='booking-code')bookingCode(b.dataset.id);else if(a==='recover')recoverModal();
     else if(a==='delete-slot'&&confirm('Eliminare questa disponibilità?')){await api('/slots/'+b.dataset.id,'DELETE');closeModal();toast('Disponibilità eliminata');await renderView()}
@@ -353,6 +364,7 @@ document.addEventListener('submit',async e=>{
   try{
     if(kind==='student-login'||kind==='teacher-login'){const d=await api('/login','POST',{key:body.key,role:kind==='teacher-login'?'teacher':'student'});await loggedIn(d)}
     else if(kind==='setup'){const d=await api('/setup','POST',body);await loggedIn(d);toast('Area docente configurata')}
+    else if(kind==='weekly-availability'){body.enabled=form.elements.enabled.checked;body.days=new FormData(form).getAll('days').map(Number);body.capacity=Number(body.capacity);body.min_duration=Number(body.min_duration);body.max_duration=Number(body.max_duration);await api('/weekly-availability','POST',body);closeModal();toast('Orario settimanale aggiornato');await renderView()}
     else if(kind==='slot'){body.capacity=Number(body.capacity);body.weeks=Number(body.weeks);body.duration_minutes=Number(body.duration_minutes);const d=await api('/slots','POST',body);state.date=body.day;closeModal();toast(d.skipped?`${d.count} fasce salvate, ${d.skipped} sovrapposte saltate`:`${d.count} fasce salvate`);await renderView()}
     else if(kind==='edit-slot'){body.capacity=Number(body.capacity);await api('/slots/'+body.id,'PATCH',body);state.date=body.day;closeModal();toast('Fascia aggiornata');await renderView()}
     else if(kind==='day-rule'){const mode=body.policy==='inherit'?'inherit':body.policy==='closed'?'closed':'limit';const capacity=body.policy==='group'?Number(body.capacity):1;await api('/day-rules','POST',{day:body.day,mode,capacity});state.date=body.day;closeModal();toast('Regola del giorno salvata');await renderView()}
