@@ -122,7 +122,7 @@ function teacherLogin(){
   showModal('Area docente',`<p class="muted">Accedi con la password che hai scelto durante la prima configurazione. Le chiavi degli studenti e di configurazione non funzionano qui.</p><form data-form="teacher-login">${keyField('Password docente','key','password')}${errorBox()}${primary('Accedi','lock')}</form>${state.setup?`<div class="divider"></div><button class="btn btn-secondary full" data-action="setup">Prima configurazione</button>`:''}`);
 }
 function setupForm(){showModal('Configura l’area docente',`<p class="muted">Usa la chiave privata di configurazione del sito.</p><form data-form="setup">${keyField('Chiave di configurazione','setup_key')}${field('Nome docente','name','text','required maxlength="100"','Il tuo nome')}${field('Email per le notifiche','email','email','maxlength="254"','nome@esempio.it')}${field('Password docente','password','password','required minlength="12" autocomplete="new-password"','Almeno 12 caratteri')}${errorBox()}${primary('Configura account','check')}</form>`)}
-async function loggedIn(data){state.role=data.role;state.csrf=data.csrf;state.setup=false;state.date=today();state.view='week';state.preview=false;state.tab='calendar';state.bookingSlot=null;closeModal();await workspace();await updateUnread()}
+async function loggedIn(data){state.role=data.role;state.csrf=data.csrf;state.setup=false;state.date=today();state.view='week';state.preview=false;state.tab='calendar';state.manageAvailability=false;state.bookingSlot=null;closeModal();await workspace();await updateUnread()}
 function tabButton(id,label,ico){return `<button class="tab ${state.tab===id?'active':''}" data-action="tab" data-tab="${id}">${icon(ico)} ${label}</button>`}
 async function workspace(){
   renderTop();main.className='shell workspace';
@@ -150,9 +150,9 @@ function otherStudents(s){
 function slotCard(s,compact=false){
   const teacher=!studentView(),capacity=s.effective_capacity??s.capacity;
   const status=s.my_booking?'Prenotato da te':statusLabels[s.status]||'Non prenotabile';
-  const places=s.status==='available'?`${Math.max(0,capacity-s.booked)} ${capacity-s.booked===1?'posto libero':'posti liberi'}`:'';
+  const left=s.remaining??Math.max(0,capacity-s.booked);const places=s.status==='available'?`${left} ${left===1?'posto libero':'posti liberi'}`:'';
   return `<button type="button" class="calendar-slot status-${esc(s.status)} ${compact?'compact':''}" data-action="slot" data-id="${s.id}">
-    <strong>${fmtTime(s.start)}–${fmtTime(s.end)}</strong><span class="slot-subject">${esc(s.subject)}</span>${!teacher&&s.status==='available'&&s.duration_options?.length?`<span class="slot-places">${s.duration_options.join(' / ')} min</span>`:''}
+    <strong>${fmtTime(s.start)}${s.source_id?'':'–'+fmtTime(s.end)}</strong><span class="slot-subject">${esc(s.subject)}</span>${!teacher&&s.status==='available'&&s.duration_options?.length?`<span class="slot-places">${s.duration_options.join(' / ')} min</span>`:''}
     <span class="slot-status">${esc(status)}</span>
     ${teacher?`<span class="slot-people">${s.booked}/${capacity} posti</span>`:`${places?`<span class="slot-places">${esc(places)}</span>`:''}${s.status!=='past'?otherStudents(s):''}`}
   </button>`;
@@ -168,28 +168,38 @@ function daySlots(slots,rule,compact){
   if(cursor<last)html+=gap(cursor,last);
   return html;
 }
+function teacherLessonCard(b,compact){
+  const name=b.anonymized?'Studente (dati rimossi)':[b.name,b.surname].filter(Boolean).join(' ');
+  return `<button type="button" class="calendar-slot status-available teacher-lesson ${compact?'compact':''}" data-action="teacher-lesson" data-id="${esc(b.id)}">
+    <strong>${fmtTime(b.start)}–${fmtTime(b.end)}</strong><span class="slot-subject">${esc(name)}</span><span class="slot-people">${esc(b.studies||b.subject)}</span></button>`;
+}
+function teacherLessonModal(id){
+  const b=state.bookings.find(x=>x.id===id);if(!b)return;
+  showModal('Lezione prenotata',`<div class="notice"><strong>${esc([b.name,b.surname].filter(Boolean).join(' ')||'Studente')}</strong><br>${esc(fmtStamp(b.start))}–${fmtTime(b.end)}<br>Materia: ${esc(b.studies||b.subject)}${b.notes?'<br>Note: '+esc(b.notes):''}</div><div class="row-actions"><button class="btn btn-secondary" data-action="go-bookings" data-id="${b.slot_id}">Dettagli prenotazioni</button><button class="btn btn-danger" data-action="cancel-booking" data-id="${esc(b.id)}">Annulla prenotazione</button></div>`);
+}
 function calendarDay(day,compact=false){
   const slots=state.slots.filter(s=>localDateKey(s.start)===day),rule=state.dayRules.find(r=>r.day===day);
-  const teacher=!studentView(),outside=state.view==='month'&&day.slice(0,7)!==state.date.slice(0,7);
+  const teacher=!studentView(),showBookings=teacher&&!state.manageAvailability,bookings=showBookings?state.bookings.filter(b=>b.status==='confirmed'&&localDateKey(b.start)===day).sort((a,b)=>a.start.localeCompare(b.start)):[],outside=state.view==='month'&&day.slice(0,7)!==state.date.slice(0,7);
   const label=state.view==='month'?Number(day.slice(-2)):fmtDay(day,{weekday:'short',day:'numeric',month:state.view==='day'?'long':'short'});
-  const monthSummary=slots.map(s=>`<span class="mini-slot status-${esc(s.status)}" title="${esc(fmtTime(s.start)+' · '+statusLabels[s.status])}">${fmtTime(s.start)} <b aria-hidden="true">${s.status==='available'?'✓':s.status==='full'?'●':'×'}</b><span class="sr-only">${esc(statusLabels[s.status])}</span></span>`).join('');
+
   return `<section class="calendar-day ${day===today()?'is-today':''} ${outside?'outside-month':''} ${day===state.date?'selected-day':''}">
     <div class="calendar-day-head">
       <button type="button" class="day-link" data-action="calendar-day" data-day="${day}" aria-label="Apri ${esc(fmtDay(day,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}">${esc(label)}</button>
       ${teacher&&day>=today()?`<button type="button" class="day-rule-btn" data-action="day-rule" data-day="${day}" aria-label="Regola del ${esc(day)}">${icon('settings')} <span>Regola</span></button>`:''}
     </div>
-    ${teacher&&rule?`<div class="rule-label">${esc(ruleLabel(rule))}</div>`:''}
-    ${state.view==='month'?`<div class="month-summary">${monthSummary||'<span>—</span>'}</div>`:''}
-    <div class="calendar-day-slots">${compact&&!slots.length?`<div class="month-empty" aria-label="Nessuna fascia prenotabile">—</div>`:daySlots(slots,rule,compact)}</div>
+    ${teacher&&!showBookings&&rule?`<div class="rule-label">${esc(ruleLabel(rule))}</div>`:''}
+    ${state.view==='month'?`<div class="month-summary">${showBookings?(bookings.slice(0,3).map(b=>`<span class="mini-slot status-available">${fmtTime(b.start)} ${esc(b.name||'Lezione')}</span>`).join('')+(bookings.length>3?`<span>+${bookings.length-3}</span>`:'')||'<span>—</span>'):slots.filter(s=>s.status==='available').length?`<span class="mini-slot status-available">${slots.filter(s=>s.status==='available').length} orari</span>`:'<span>—</span>'}</div>`:''}
+    <div class="calendar-day-slots">${showBookings?(bookings.map(b=>teacherLessonCard(b,compact)).join('')||'<div class="no-slots">Nessuna lezione</div>'):compact?`<button class="calendar-slot status-${slots.some(s=>s.status==='available')?'available':'closed'}" data-action="calendar-day" data-day="${day}"><strong>${slots.filter(s=>s.status==='available').length} orari disponibili</strong><span>Apri il giorno</span></button>`:daySlots(slots,rule,compact)}</div>
   </section>`;
 }
 async function calendarView(view){
   const date=state.date,mode=state.view,preview=state.preview,range=calendarRange(date,mode);
-  const data=await api('/slots?start='+range.start+'&end='+range.end+(preview?'&preview=1':''));
+  const teacher=!studentView();
+  const [data,bookingData]=await Promise.all([api('/slots?start='+range.start+'&end='+range.end+(preview?'&preview=1':'')+(!teacher?'&flex=1':'')),teacher&&!state.manageAvailability?api('/bookings'):Promise.resolve(null)]);
   if(!view.isConnected||state.date!==date||state.view!==mode||state.preview!==preview||state.tab!=='calendar')return;
-  state.slots=data.slots;state.dayRules=data.day_rules||[];
+  state.slots=data.slots;state.dayRules=data.day_rules||[];if(bookingData)state.bookings=bookingData.bookings;
   if(data.timezone&&data.timezone!==state.timezone){state.timezone=data.timezone;renderTop()}
-  const teacher=!studentView(),title=mode==='month'?fmtDay(date,{month:'long',year:'numeric'}):mode==='day'?fmtDay(date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):rangeLabel(range.start);
+  const title=mode==='month'?fmtDay(date,{month:'long',year:'numeric'}):mode==='day'?fmtDay(date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):rangeLabel(range.start);
   const modes=[['day','Giorno'],['week','Settimana'],['month','Mese']];
   view.innerHTML=`<section class="panel calendar-panel">
     <div class="panel-head"><div><h2 class="calendar-title">${esc(title)}</h2><div class="help">Fuso orario · ${esc(state.timezone)}</div></div>
@@ -197,31 +207,31 @@ async function calendarView(view){
       <button class="btn btn-secondary" data-action="today">Oggi</button>
       <button class="icon-btn" data-action="next" aria-label="Periodo successivo">${icon('right')}</button>
       <button class="icon-btn" data-action="refresh" aria-label="Aggiorna calendario">↻</button>
-      ${teacher?`<button class="btn btn-secondary" data-action="weekly-availability">${icon('settings')} Orario settimanale</button><button class="btn btn-primary" data-action="new-slot">${icon('plus')} Disponibilità</button>`:''}</div></div>
+      ${teacher?`<button class="btn btn-secondary" data-action="toggle-availability">${state.manageAvailability?'Mostra prenotazioni':'Gestisci disponibilità'}</button><button class="btn btn-secondary" data-action="weekly-availability">${icon('settings')} Orario settimanale</button><button class="btn btn-primary" data-action="new-slot">${icon('plus')} Disponibilità</button>`:''}</div></div>
     <div class="calendar-toolbar"><div class="view-switch" role="group" aria-label="Vista calendario">
       ${modes.map(([v,label])=>`<button type="button" data-action="calendar-view" data-view="${v}" aria-pressed="${v===mode}" class="${v===mode?'active':''}">${label}</button>`).join('')}</div>
       <div class="date-jump"><label for="calendar-date">Vai alla data</label><input id="calendar-date" type="date" value="${esc(date)}" data-calendar-date></div>
       ${teacher&&date>=today()?`<button class="btn btn-secondary" data-action="day-rule" data-day="${date}">${icon('settings')} Regola del giorno</button>`:''}
     </div>
-    <div class="calendar-legend"><span><i class="legend-free"></i>Prenotabile</span><span><i class="legend-full"></i>Completo</span><span><i class="legend-closed"></i>Non prenotabile</span></div>
+    ${teacher&&!state.manageAvailability?'<div class="calendar-legend"><span><i class="legend-free"></i>Lezioni confermate</span></div>':'<div class="calendar-legend"><span><i class="legend-free"></i>Prenotabile</span><span><i class="legend-full"></i>Completo</span><span><i class="legend-closed"></i>Non prenotabile</span></div>'}
     <div class="calendar-layout layout-${mode}">
       ${mode==='month'?`<div class="month-weekdays">${['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(d=>`<span>${d}</span>`).join('')}</div>`:''}
       <div class="calendar-days">${range.days.map(d=>calendarDay(d,mode==='month')).join('')}</div>
     </div>
-    <p class="help calendar-help">${teacher?'Apri Regola su qualsiasi data, anche sabato e domenica, per aprire o chiudere le prenotazioni.':'Scegli una fascia e la durata disponibile. Gli altri studenti vedono solo il nome condiviso o il numero di iscritti.'} ${mode==='month'?'Il trattino indica un giorno senza fasce pubblicate.':''}</p>
+    <p class="help calendar-help">${teacher?'Apri Regola su qualsiasi data, anche sabato e domenica, per aprire o chiudere le prenotazioni.':'Scegli l’orario di inizio (ogni 30 minuti) e la durata disponibile. Gli altri studenti vedono solo il nome condiviso o il numero di iscritti.'} ${mode==='month'?'Apri una data per vedere tutti i dettagli.':''}</p>
   </section>`;
 }
 function slotModal(id){
-  const s=state.slots.find(x=>x.id===id);if(!s)return;const teacher=!studentView(),capacity=s.effective_capacity??s.capacity;
-  const details=`<div class="notice">${icon('calendar')} ${esc(fmtStamp(s.start))} – ${fmtTime(s.end)}<br><strong>${esc(s.subject)}</strong>${s.level?' · '+esc(s.level):''}<br>${s.booked} di ${capacity} posti occupati
+  const s=state.slots.find(x=>String(x.id)===String(id));if(!s)return;const teacher=!studentView(),capacity=s.effective_capacity??s.capacity;
+  const details=`<div class="notice">${icon('calendar')} ${esc(fmtStamp(s.start))}${s.source_id?'':' – '+fmtTime(s.end)}<br><strong>${esc(s.subject)}</strong>${s.level?' · '+esc(s.level):''}<br>${s.source_id?'Scegli la durata per conoscere la disponibilità':s.booked+' di '+capacity+' posti occupati'}
     ${!teacher?`<br>${esc(s.my_booking?'Prenotato da te':statusLabels[s.status])}${otherStudents(s)}`:''}</div>`;
   if(teacher){showModal('Dettagli della fascia',`${details}<div class="divider"></div><div class="row-actions"><button class="btn btn-secondary" data-action="go-bookings" data-id="${s.id}">Prenotazioni</button><button class="btn btn-secondary" data-action="edit-slot" data-id="${s.id}">Modifica</button>${s.start>new Date().toISOString()?`<button class="btn btn-secondary" data-action="slot-availability" data-id="${s.id}" data-open="${s.booking_open===0?'1':'0'}">${s.booking_open===0?'Riapri fascia':'Chiudi fascia'}</button>`:''}${s.booked===0?`<button class="btn btn-danger" data-action="delete-slot" data-id="${s.id}">Elimina fascia</button>`:''}</div><p class="help">Chiudere una fascia blocca le nuove prenotazioni, ma conserva quelle già confermate.${s.day_rule?.mode==='closed'?' Il giorno è chiuso: riaprilo dalla regola del giorno.':''}</p>`);return}
   if(state.preview||s.status!=='available'||s.my_booking){
     showModal('Dettagli della fascia',`${details}<p class="help">${state.preview?'Anteprima in sola lettura.':s.my_booking?'Hai già una prenotazione per questa fascia.':'Questa fascia non può essere prenotata.'}</p>`);return
   }
   const choices=s.duration_options||[Math.round((Date.parse(s.end)-Date.parse(s.start))/60000)];
-  showModal('Prenota la lezione',`${details}<div class="divider"></div><form data-form="book"><input type="hidden" name="slot_id" value="${s.id}"><input type="hidden" name="expected_start" value="${esc(s.start)}">
-    <div class="field"><label for="lesson-duration">Durata della lezione</label><select id="lesson-duration" name="duration_minutes" required>${choices.map(d=>`<option value="${d}">${d===60?'1 ora':d===90?'1 ora e 30 minuti':d+' minuti'} · ${fmtTime(s.start)}–${fmtTime(new Date(Date.parse(s.start)+d*60000))}</option>`).join('')}</select></div>
+  showModal('Prenota la lezione',`${details}<div class="divider"></div><form data-form="book"><input type="hidden" name="slot_id" value="${s.source_id||s.id}"><input type="hidden" name="expected_start" value="${esc(s.start)}">${s.source_id?`<input type="hidden" name="flex_start" value="${esc(s.start)}">`: ''}
+    <div class="field"><label for="lesson-duration">Durata della lezione</label><select id="lesson-duration" name="duration_minutes" required>${choices.map(d=>`<option value="${d}">${d===60?'1 ora':d===90?'1 ora e 30 minuti':d+' minuti'} · ${fmtTime(s.start)}–${fmtTime(new Date(Date.parse(s.start)+d*60000))}${s.duration_details?.[d]?' · '+s.duration_details[d].remaining+' posti liberi':''}</option>`).join('')}</select></div>${s.source_id?'<div id="duration-details" class="help">'+otherStudents(s.duration_details[choices[0]]||s)+'</div>':''}
     <div class="form-grid">${field('Nome','name','text','required maxlength="100" autocomplete="given-name"')}${field('Cognome','surname','text','required maxlength="100" autocomplete="family-name"')}</div>
     ${field('Materia','studies','text','required maxlength="200"','Es. Filosofia, matematica')}
     <label class="check"><input type="checkbox" name="share_first_name" checked><span>Mostra il mio nome agli altri studenti invitati. Puoi togliere la spunta per mostrare solo il numero di iscritti.</span></label>
@@ -333,10 +343,12 @@ document.addEventListener('click',async e=>{
     else if(a==='custom-day-slots'){newSlot(b.closest('form').elements.day.value)}
     else if(a==='slot-availability'){const open=b.dataset.open==='1';await api('/slots/'+b.dataset.id+'/availability','POST',{open});closeModal();toast(open?'Fascia riaperta':'Fascia chiusa');await renderView()}
     else if(a==='weekly-availability'){await weeklyModal()}
-    else if(a==='refresh')await renderView();else if(a==='slot')slotModal(Number(b.dataset.id));else if(a==='new-slot')newSlot();else if(a==='edit-slot')editSlot(Number(b.dataset.id));else if(a==='new-invite')inviteModal();
+    else if(a==='toggle-availability'){state.manageAvailability=!state.manageAvailability;await renderView()}
+    else if(a==='teacher-lesson')teacherLessonModal(b.dataset.id);
+    else if(a==='refresh')await renderView();else if(a==='slot')slotModal(b.dataset.id);else if(a==='new-slot')newSlot();else if(a==='edit-slot')editSlot(Number(b.dataset.id));else if(a==='new-invite')inviteModal();
     else if(a==='booking-code')bookingCode(b.dataset.id);else if(a==='recover')recoverModal();
     else if(a==='delete-slot'&&confirm('Eliminare questa disponibilità?')){await api('/slots/'+b.dataset.id,'DELETE');closeModal();toast('Disponibilità eliminata');await renderView()}
-    else if(a==='cancel-booking'&&confirm('Annullare questa prenotazione?')){await api('/bookings/'+b.dataset.id+'/cancel','POST');toast('Prenotazione annullata');await renderView();await updateUnread()}
+    else if(a==='cancel-booking'&&confirm('Annullare questa prenotazione?')){await api('/bookings/'+b.dataset.id+'/cancel','POST');closeModal();toast('Prenotazione annullata');await renderView();await updateUnread()}
     else if(a==='anonymize'&&confirm('Rimuovere definitivamente nome, email e richieste da questa prenotazione?')){await api('/bookings/'+b.dataset.id+'/anonymize','POST');toast('Dati personali rimossi');await renderView()}
     else if(a==='revoke'&&confirm('Revocare questa chiave? Gli studenti che la usano perderanno l’accesso.')){await api('/invites/'+b.dataset.id+'/revoke','POST');toast('Chiave revocata');await renderView()}
     else if(a==='copy'){const input=document.getElementById(b.dataset.target);await copyText(input.value,input)}
@@ -359,6 +371,12 @@ document.addEventListener('change',async e=>{
   if(e.target.matches('[data-calendar-date]')&&e.target.value){state.date=e.target.value;await renderView()}
   else if(e.target.matches('#rule-day')){const form=e.target.form;if(e.target.value)await loadDayRule(form);else form.querySelector('[type=submit]').disabled=true}
   else if(e.target.matches('#rule-policy'))updateRuleFields(e.target.form);
+  else if(e.target.matches('#lesson-duration')){
+    const form=e.target.form,start=form.elements.flex_start?.value;
+    const slot=state.slots.find(s=>s.start===start&&String(s.source_id)===form.elements.slot_id.value);
+    const info=slot?.duration_details?.[e.target.value],target=document.querySelector('#duration-details');
+    if(info&&target)target.innerHTML=otherStudents(info);
+  }
 });
 document.addEventListener('submit',async e=>{
   const form=e.target;if(!form.dataset.form)return;e.preventDefault();const kind=form.dataset.form;

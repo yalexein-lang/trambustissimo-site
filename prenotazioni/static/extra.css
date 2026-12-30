@@ -93,3 +93,6 @@
   .calendar-toolbar{align-items:flex-start}
   .date-jump{flex-wrap:wrap}
 }
+.layout-month .teacher-lesson .slot-subject{display:block;overflow-wrap:anywhere}
+.teacher-lesson .slot-people{white-space:normal;overflow-wrap:anywhere}
+.layout-month .month-summary .mini-slot{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
