@@ -26,13 +26,32 @@ function toast(message){const el=document.querySelector('#toast');el.textContent
 async function copyText(value,input){try{await navigator.clipboard.writeText(value);toast('Indirizzo copiato');return}catch{}const target=input||document.createElement('textarea');if(!input){target.value=value;target.style.position='fixed';target.style.opacity='0';document.body.append(target)}target.focus();target.select();target.setSelectionRange(0,value.length);let copied=false;try{copied=document.execCommand('copy')}catch{}if(!input)target.remove();if(copied)toast('Indirizzo copiato');else if(input)toast('Tieni premuto e scegli Copia.');else window.prompt('Copia il link e aprilo nel browser in modalità desktop:',value)}
 const API_BASE='https://agenda-lezioni-trambustissimo.yalexein.workers.dev/prenotazioni';
 const SESSION_KEY='agenda-lezioni-session-v1';
-let sessionToken='';
-try{sessionToken=sessionStorage.getItem(SESSION_KEY)||''}catch{}
-if(!/^[a-f0-9]{64}$/.test(sessionToken))sessionToken='';
+const SESSION_MODE=SESSION_KEY+'-mode';
+const validSession=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+function storageGet(store,key){try{return window[store].getItem(key)||''}catch{return ''}}
+function storageSet(store,key,value){try{if(value)window[store].setItem(key,value);else window[store].removeItem(key);return true}catch{return false}}
+let rememberSession=storageGet('sessionStorage',SESSION_MODE)!=='temporary';
+const legacyToken=storageGet('sessionStorage',SESSION_KEY);
+const storedToken=storageGet('localStorage',SESSION_KEY);
+let sessionToken=rememberSession?(validSession(storedToken)?storedToken:legacyToken):legacyToken;
+if(!validSession(sessionToken))sessionToken='';
 function setSession(value=''){
-  sessionToken=value;
-  try{if(value)sessionStorage.setItem(SESSION_KEY,value);else sessionStorage.removeItem(SESSION_KEY)}catch{}
+  const previous=sessionToken;
+  sessionToken=validSession(value)?value:'';
+  if(!sessionToken){
+    const stored=storageGet('localStorage',SESSION_KEY);
+    if(stored===previous||!validSession(stored))storageSet('localStorage',SESSION_KEY,'');
+    storageSet('sessionStorage',SESSION_KEY,'');storageSet('sessionStorage',SESSION_MODE,'');return;
+  }
+  if(rememberSession&&storageSet('localStorage',SESSION_KEY,sessionToken)){
+    storageSet('sessionStorage',SESSION_KEY,'');storageSet('sessionStorage',SESSION_MODE,'');
+  }else{
+    storageSet('sessionStorage',SESSION_KEY,sessionToken);storageSet('sessionStorage',SESSION_MODE,'temporary');
+  }
 }
+window.addEventListener('storage',e=>{
+  if(rememberSession&&e.key===SESSION_KEY&&e.newValue!==sessionToken)location.reload();
+});
 async function requestApi(path,method='GET',body){
   const headers={};if(body!==undefined)headers['Content-Type']='application/json';
   if(state.csrf)headers['X-CSRF-Token']=state.csrf;
@@ -52,6 +71,7 @@ async function api(path,method='GET',body){
     setSession(token);
   }
   if(path==='/logout'||(path==='/me'&&!data.role))setSession();
+  else if(path==='/me'&&data.role&&rememberSession&&sessionToken&&!validSession(storageGet('localStorage',SESSION_KEY)))setSession(sessionToken);
   return data;
 }
 async function downloadCalendar(id){
@@ -78,6 +98,7 @@ function keyField(label='Chiave di accesso',name='key',kind='key'){
   return `<div class="field"><label for="f-${name}">${label}</label><div class="input-wrap"><input id="f-${name}" name="${name}" type="password" required maxlength="256" autocomplete="current-password" placeholder="${password?'Inserisci la password':'Inserisci la chiave'}"><button type="button" class="reveal" data-action="reveal" aria-label="${password?'Mostra o nascondi la password':'Mostra o nascondi la chiave'}">${icon('eye')}</button></div></div>`;
 }
 function errorBox(){return '<p class="error" role="alert"></p>'}
+function rememberField(){return '<label class="check"><input type="checkbox" name="remember" checked><span>Resta connesso su questo dispositivo (fino a 30 giorni)</span></label>'}
 function formError(form,message){const el=form.querySelector('.error');if(el)el.textContent=message;else toast(message)}
 function primary(text,ico='arrow'){return `<button class="btn btn-primary full" type="submit">${esc(text)} ${icon(ico)}</button>`}
 function dateKey(d){return d.toISOString().slice(0,10)}
@@ -115,11 +136,11 @@ function landing(){renderTop();main.className='shell';main.innerHTML=`<div class
   <div class="steps"><div class="step"><span class="step-num">1</span> Accedi</div><div class="step"><span class="step-num">2</span> Scegli l’orario</div><div class="step"><span class="step-num">3</span> Conferma</div></div></section>
   <section class="card access-card"><div class="card-icon">${icon('key')}</div><h2>Accedi al calendario</h2>
   <p class="muted">Inserisci la chiave di accesso che ti ha fornito il docente.</p>
-  <form data-form="student-login">${keyField()}${errorBox()}${primary('Entra nel calendario')}</form>
+  <form data-form="student-login">${keyField()}${rememberField()}${errorBox()}${primary('Entra nel calendario')}</form>
   <div class="divider"></div><div class="privacy-note">${icon('shield')}<span>Accesso riservato agli studenti invitati. Se non hai una chiave, richiedila al docente.</span></div></section></div>`;
 }
 function teacherLogin(){
-  showModal('Area docente',`<p class="muted">Accedi con la password che hai scelto durante la prima configurazione. Le chiavi degli studenti e di configurazione non funzionano qui.</p><form data-form="teacher-login">${keyField('Password docente','key','password')}${errorBox()}${primary('Accedi','lock')}</form>${state.setup?`<div class="divider"></div><button class="btn btn-secondary full" data-action="setup">Prima configurazione</button>`:''}`);
+  showModal('Area docente',`<p class="muted">Accedi con la password che hai scelto durante la prima configurazione. Le chiavi degli studenti e di configurazione non funzionano qui.</p><form data-form="teacher-login">${keyField('Password docente','key','password')}${rememberField()}${errorBox()}${primary('Accedi','lock')}</form>${state.setup?`<div class="divider"></div><button class="btn btn-secondary full" data-action="setup">Prima configurazione</button>`:''}`);
 }
 function setupForm(){showModal('Configura l’area docente',`<p class="muted">Usa la chiave privata di configurazione del sito.</p><form data-form="setup">${keyField('Chiave di configurazione','setup_key')}${field('Nome docente','name','text','required maxlength="100"','Il tuo nome')}${field('Email per le notifiche','email','email','maxlength="254"','nome@esempio.it')}${field('Password docente','password','password','required minlength="12" autocomplete="new-password"','Almeno 12 caratteri')}${errorBox()}${primary('Configura account','check')}</form>`)}
 async function loggedIn(data){state.role=data.role;state.csrf=data.csrf;state.setup=false;state.date=today();state.view='week';state.preview=false;state.tab='calendar';state.manageAvailability=false;state.bookingSlot=null;closeModal();await workspace();await updateUnread()}
@@ -382,7 +403,7 @@ document.addEventListener('submit',async e=>{
   const form=e.target;if(!form.dataset.form)return;e.preventDefault();const kind=form.dataset.form;
   const body=Object.fromEntries(new FormData(form));const submit=form.querySelector('[type=submit]');if(submit)submit.disabled=true;
   try{
-    if(kind==='student-login'||kind==='teacher-login'){const d=await api('/login','POST',{key:body.key,role:kind==='teacher-login'?'teacher':'student'});await loggedIn(d)}
+    if(kind==='student-login'||kind==='teacher-login'){rememberSession=form.elements.remember.checked;const d=await api('/login','POST',{key:body.key,role:kind==='teacher-login'?'teacher':'student'});await loggedIn(d)}
     else if(kind==='setup'){const d=await api('/setup','POST',body);await loggedIn(d);toast('Area docente configurata')}
     else if(kind==='weekly-availability'){body.enabled=form.elements.enabled.checked;body.days=new FormData(form).getAll('days').map(Number);body.capacity=Number(body.capacity);body.min_duration=Number(body.min_duration);body.max_duration=Number(body.max_duration);await api('/weekly-availability','POST',body);closeModal();toast('Orario settimanale aggiornato');await renderView()}
     else if(kind==='slot'){body.capacity=Number(body.capacity);body.weeks=Number(body.weeks);if(body.duration_minutes!=='flex')body.duration_minutes=Number(body.duration_minutes);body.reopen=form.elements.reopen.checked;const d=await api('/slots','POST',body);state.date=body.day;closeModal();toast(d.skipped?`${d.count} fasce salvate, ${d.skipped} sovrapposte saltate`:`${d.count} fasce salvate`);await renderView()}
