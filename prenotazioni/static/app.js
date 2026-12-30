@@ -213,6 +213,13 @@ function calendarDay(day,compact=false){
     <div class="calendar-day-slots">${showBookings?(bookings.map(b=>teacherLessonCard(b,compact)).join('')||'<div class="no-slots">Nessuna lezione</div>'):compact?`<button class="calendar-slot status-${slots.some(s=>s.status==='available')?'available':'closed'}" data-action="calendar-day" data-day="${day}"><strong>${slots.filter(s=>s.status==='available').length} orari disponibili</strong><span>Apri il giorno</span></button>`:daySlots(slots,rule,compact)}</div>
   </section>`;
 }
+function mobileWeekStrip(days,showBookings){
+  return `<div class="mobile-week-strip" role="group" aria-label="Seleziona giorno della settimana">${days.map(day=>{
+    const count=showBookings?state.bookings.filter(b=>b.status==='confirmed'&&localDateKey(b.start)===day).length:state.slots.filter(s=>s.status==='available'&&localDateKey(s.start)===day).length;
+    const description=showBookings?`${count} lezioni confermate`:`${count} orari disponibili`;
+    return `<button type="button" class="week-date ${day===state.date?'active':''} ${day===today()?'current':''}" data-action="week-day" data-day="${day}" aria-pressed="${day===state.date}" aria-label="${esc(fmtDay(day,{weekday:'long',day:'numeric',month:'long'}))}, ${description}"><span>${esc(fmtDay(day,{weekday:'short'}))}</span><strong>${Number(day.slice(-2))}</strong><small class="${count?'has-items':''}">${count||'—'}</small></button>`;
+  }).join('')}</div>`;
+}
 async function calendarView(view){
   const date=state.date,mode=state.view,preview=state.preview,range=calendarRange(date,mode);
   const teacher=!studentView();
@@ -222,13 +229,14 @@ async function calendarView(view){
   if(data.timezone&&data.timezone!==state.timezone){state.timezone=data.timezone;renderTop()}
   const title=mode==='month'?fmtDay(date,{month:'long',year:'numeric'}):mode==='day'?fmtDay(date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):rangeLabel(range.start);
   const modes=[['day','Giorno'],['week','Settimana'],['month','Mese']];
-  view.innerHTML=`<section class="panel calendar-panel">
+  const showBookings=teacher&&!state.manageAvailability;
+  view.innerHTML=`<section class="panel calendar-panel ${showBookings?'bookings-calendar':'availability-calendar'} mode-${mode}">
     <div class="panel-head"><div><h2 class="calendar-title">${esc(title)}</h2><div class="help">Fuso orario · ${esc(state.timezone)}</div></div>
-      <div class="controls"><button class="icon-btn" data-action="prev" aria-label="Periodo precedente">${icon('left')}</button>
+      <div class="controls calendar-controls"><div class="period-controls"><button class="icon-btn" data-action="prev" aria-label="Periodo precedente">${icon('left')}</button>
       <button class="btn btn-secondary" data-action="today">Oggi</button>
       <button class="icon-btn" data-action="next" aria-label="Periodo successivo">${icon('right')}</button>
-      <button class="icon-btn" data-action="refresh" aria-label="Aggiorna calendario">↻</button>
-      ${teacher?`<button class="btn btn-secondary" data-action="toggle-availability">${state.manageAvailability?'Mostra prenotazioni':'Gestisci disponibilità'}</button><button class="btn btn-secondary" data-action="weekly-availability">${icon('settings')} Orario settimanale</button><button class="btn btn-primary" data-action="new-slot">${icon('plus')} Disponibilità</button>`:''}</div></div>
+      <button class="icon-btn" data-action="refresh" aria-label="Aggiorna calendario">↻</button></div>
+      ${teacher?`<div class="admin-calendar-actions"><button class="btn btn-secondary" data-action="toggle-availability">${state.manageAvailability?'Mostra prenotazioni':'Gestisci disponibilità'}</button><button class="btn btn-secondary" data-action="weekly-availability">${icon('settings')} Orario settimanale</button><button class="btn btn-primary" data-action="new-slot">${icon('plus')} Disponibilità</button></div>`:''}</div></div>
     <div class="calendar-toolbar"><div class="view-switch" role="group" aria-label="Vista calendario">
       ${modes.map(([v,label])=>`<button type="button" data-action="calendar-view" data-view="${v}" aria-pressed="${v===mode}" class="${v===mode?'active':''}">${label}</button>`).join('')}</div>
       <div class="date-jump"><label for="calendar-date">Vai alla data</label><input id="calendar-date" type="date" value="${esc(date)}" data-calendar-date></div>
@@ -236,6 +244,7 @@ async function calendarView(view){
     </div>
     ${teacher&&!state.manageAvailability?'<div class="calendar-legend"><span><i class="legend-free"></i>Lezioni confermate</span></div>':'<div class="calendar-legend"><span><i class="legend-free"></i>Prenotabile</span><span><i class="legend-full"></i>Completo</span><span><i class="legend-closed"></i>Non prenotabile</span></div>'}
     <div class="calendar-layout layout-${mode}">
+      ${mode==='week'?mobileWeekStrip(range.days,showBookings):''}
       ${mode==='month'?`<div class="month-weekdays">${['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(d=>`<span>${d}</span>`).join('')}</div>`:''}
       <div class="calendar-days">${range.days.map(d=>calendarDay(d,mode==='month')).join('')}</div>
     </div>
@@ -360,6 +369,7 @@ document.addEventListener('click',async e=>{
     else if(a==='prev'||a==='next'||a==='today'){if(a==='today')state.date=today();else moveDate(a==='prev'?-1:1);await renderView()}
     else if(a==='calendar-view'){state.view=b.dataset.view;await renderView()}
     else if(a==='calendar-day'){state.date=b.dataset.day;state.view='day';await renderView()}
+    else if(a==='week-day'){state.date=b.dataset.day;await renderView()}
     else if(a==='day-rule'){dayRuleModal(b.dataset.day)}
     else if(a==='custom-day-slots'){newSlot(b.closest('form').elements.day.value)}
     else if(a==='slot-availability'){const open=b.dataset.open==='1';await api('/slots/'+b.dataset.id+'/availability','POST',{open});closeModal();toast(open?'Fascia riaperta':'Fascia chiusa');await renderView()}
