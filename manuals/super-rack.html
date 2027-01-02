@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en" style="--accent: #24463d">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Follow a six-instrument patch in Super Rack. Trace audio and CV cables, save a performance in Rack slots and set up AUv3 outputs on iPad.">
+  <title>SUPER RACK Preview Guide · Trambustissimo</title>
+  <link rel="icon" href="../assets/trambustissimo-logo.png">
+  <link rel="stylesheet" href="instrument-manuals.css">
+  <link rel="canonical" href="https://trambustissimo.com/manuals/super-rack.html">
+<style>
+#patch-map { margin-block:24px; padding:clamp(12px,3vw,26px); max-width:42rem; background:var(--tint); border:1px solid var(--line); border-radius:12px }
+#patch-map h3,.bus-key caption { font:600 1.28rem/1.25 var(--sans); margin:0 0 .45rem; text-align:left }
+#patch-map svg { width:100%; max-width:28rem; display:block; margin:1rem auto }
+#patch-map article p { margin-bottom:1rem }
+#patch-map article h3 { margin-bottom:.2rem }
+#patch-map .patch-meta { font: .85rem/1.45 var(--mono); color:var(--muted) }
+.patch-choice:not([hidden]) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:6px; margin:1rem 0 1.3rem }
+.patch-choice button,#patch-map summary { cursor:pointer; font:600 .94rem/1.28 var(--sans); min-height:44px }
+.patch-choice button { border:1px solid var(--accent); color:var(--accent); background:var(--paper); border-radius:7px; padding:9px }
+.patch-choice button[aria-pressed=true] { background:#24463d; color:white }
+#patch-map details { border-top:1px solid var(--line) }
+#patch-map summary { padding-block:13px }
+#patch-map ul { padding:0; margin:0 0 .8rem }
+#patch-map li { display:grid; grid-template-columns:1fr 1.5rem 1fr; gap:.3rem; padding:.45rem 0; align-items:center; font:.82rem/1.42 var(--mono); overflow-wrap:anywhere }
+#patch-map li span:nth-child(2) { text-align:center; font-size:1.2rem }
+#patch-map b { display:block; font:600 .86rem/1.45 var(--sans) }
+.bus-key { width:100%; max-width:42rem; margin-block:1.6rem; border-collapse:collapse; text-align:left; font-size:.94rem }
+.bus-key td,.bus-key th { border-bottom:1px solid var(--line); padding:.62rem .25rem; vertical-align:top }
+.bus-key thead { color:var(--muted); font:.84rem var(--mono) }
+.bus-key tbody th { color:var(--accent); font:600 .85rem var(--mono) }
+@media print { .patch-choice:not([hidden]) { display:none } #patch-map article[hidden] { display:block } }
+</style>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="manual-header">
+    <div class="manual-wrap">
+      <a class="brand" href="../"><img src="../assets/trambustissimo-logo.png" alt="" width="34" height="34">Trambustissimo</a>
+      <nav aria-label="Main navigation"><a href="../">Instruments</a><a href="index.html">Manuals</a></nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="manual-hero">
+      <div class="manual-wrap hero-inner">
+        <div>
+
+          <p class="eyebrow">iPad · Preview guide · Coming soon</p>
+          <h1>SUPER RACK</h1>
+          <p class="hero-intro">Start with a patch in which MONODIA 32 plays PLICATA and five instruments feed one spectral processor. Follow the cables, change a sound and save a second version for the next bar.</p>
+          <div class="hero-actions"><a class="manual-button" href="#start">Follow the patch ↓</a><a href="../instruments/super-rack/">Product preview →</a></div>
+        </div>
+        <figure class="manual-shot hero-shot">
+          <a href="../assets/ui/super-rack.webp" aria-label="View PLICATA and MONODIA 32 connected in Super Rack" tabindex="-1"><img src="../assets/ui/super-rack.webp" alt="PLICATA and MONODIA 32 connected in Super Rack" width="2080" height="1988" loading="eager" decoding="async"></a>
+          <figcaption>Prisma comune, the first two panels of the rack. <a href="../assets/ui/super-rack.webp" aria-label="Enlarge PLICATA and MONODIA 32 connected in Super Rack">Enlarge ↗</a></figcaption>
+        </figure>
+      </div>
+    </div>
+    <div class="manual-wrap manual-layout">
+      <nav class="manual-toc" aria-labelledby="chapters-title">
+        <h2 id="chapters-title">Chapters</h2>
+        <ol>
+          <li><a href="#start">Play Prisma comune</a></li>
+          <li><a href="#cables">Trace two factory patches</a></li>
+          <li><a href="#out">Choose the final output</a></li>
+          <li><a href="#slots">Switch patches on the beat</a></li>
+          <li><a href="#host">Set up AUv3 and automation</a></li>
+          <li><a href="#help">Check a silent patch</a></li>
+      </ol>
+      </nav>
+      <div class="manual-body">
+      <section class="manual-chapter" id="start" aria-labelledby="start-title">
+        <header class="chapter-header"><span class="chapter-number" aria-hidden="true">01</span><h2 id="start-title">Play Prisma comune</h2></header>
+        <p class="chapter-intro">The examples use the development version with all six modules active. Look under EXT → MODULES to see which instruments are available.</p>
+        <ol class="steps">
+          <li><div><strong class="step-title">Choose a Rack preset</strong><p>Tap the display beside the tempo at the very top. Open <strong>FACTORY</strong>, search for <strong>Prisma comune</strong> and select it. This is patch 61 in the <strong>INT · Spectral</strong> group.</p></div></li>
+          <li><div><strong class="step-title">Start the sequence</strong><p>In standalone, press <strong>PLAY</strong>. The patch runs at 112 BPM. When an AUv3 host controls the clock, start playback and adjust tempo in the host.</p></div></li>
+          <li><div><strong class="step-title">Change one sound</strong><p>Turn <strong>CUTOFF</strong> on PLICATA. Then open the preset display inside PLICATA to try another sound against the same backing. Use the top display when you want to recall the entire rack.</p></div></li>
+        </ol>
+      </section>
+      <section class="manual-chapter" id="cables" aria-labelledby="cables-title">
+        <header class="chapter-header"><span class="chapter-number" aria-hidden="true">02</span><h2 id="cables-title">Trace two factory patches</h2></header>
+        <p class="chapter-intro">In a patch, one instrument can tell another which note to play, when to play it or how to shape its tone.</p>
+        <ol class="steps">
+          <li><div><strong class="step-title">Follow the notes</strong><p>Find the cable from <strong>KB</strong> on MONODIA 32 to <strong>1V/OCT</strong> on PLICATA. It carries pitch. The second cable from MONODIA’s gate output to <strong>GATE</strong> triggers the notes.</p></div></li>
+          <li><div><strong class="step-title">Change the rhythm</strong><p>Open <strong>ROUTING</strong>. Find COPRIMIA’s clock output on the rows and BATTUTA 8’s advance clock input on the columns. Use the bank arrows to reach more sockets. Tap the connected intersection to remove the clock cable, then tap it again to reconnect.</p></div></li>
+          <li><div><strong class="step-title">Find the modulation</strong><p>BATTUTA’s velocity output moves <strong>SHIFT</strong> on SPETTRA 10. COPRIMIA’s second sequencer moves <strong>FOLD</strong> on MUTAVIA II. Inside PLICATA, the LFO goes to PWM.</p></div></li>
+        </ol>
+        <div id="patch-map">
+ <h3>Follow the signal</h3>
+ <p>Choose a diagram here, then load the matching factory preset on your iPad. The arrows show the audio path. Expand a list for exact connections, including gates and CV.</p>
+ <div class="patch-choice" role="group" aria-label="Factory patch diagram" hidden>
+ <button type="button" aria-controls="map-61">061 · Prisma comune</button>
+ <button type="button" aria-controls="map-96">096 · Ultimo stadio</button></div>
+ <article id="map-61" aria-labelledby="map-title-61">
+ <h3 id="map-title-61">Prisma comune</h3>
+ <p class="patch-meta">061 · 112 BPM · 13 cables</p>
+ <svg viewBox="0 0 392 272" role="img" aria-labelledby="sr-061-title" xmlns="http://www.w3.org/2000/svg"><title id="sr-061-title">Audio path for Prisma comune. Every connection is listed below.</title><defs><marker id="sr-061-arrow" orient="auto" markerWidth="6" markerHeight="6" refX="3" refY="3"><path d="M1 1L4 3L1 5Z" fill="#243d33"/></marker></defs><g fill="none" stroke-width="2.3"><path d="M159,28C208,28 178,124 226,124" stroke="#aa432c" marker-end="url(#sr-061-arrow)"/><path d="M159,82C208,82 178,130 226,130" stroke="#306347" marker-end="url(#sr-061-arrow)"/><path d="M159,136C208,136 178,136 226,136" stroke="#6a4b95" marker-end="url(#sr-061-arrow)"/><path d="M159,190C208,190 178,142 226,142" stroke="#28313a" marker-end="url(#sr-061-arrow)"/><path d="M159,244C208,244 178,148 226,148" stroke="#993862" marker-end="url(#sr-061-arrow)"/><path d="M305,153V199" stroke="#006f88" marker-end="url(#sr-061-arrow)"/></g><g transform="translate(86 28)"><rect x="-73" y="-17" width="146" height="34" fill="#aa432c" rx="5"/><text text-anchor="middle" fill="#fff" y="5" font-size="15" font-weight="600">PLICATA</text></g><g transform="translate(86 82)"><rect x="-73" y="-17" width="146" height="34" fill="#306347" rx="5"/><text text-anchor="middle" fill="#fff" y="5" font-size="15" font-weight="600">MONODIA 32</text></g><g transform="translate(86 136)"><rect x="-73" y="-17" width="146" height="34" fill="#6a4b95" rx="5"/><text text-anchor="middle" fill="#fff" y="5" font-size="15" font-weight="600">COPRIMIA</text></g><g transform="translate(86 190)"><rect x="-73" y="-17" width="146" height="34" fill="#28313a" rx="5"/><text text-anchor="middle" fill="#fff" y="5" font-size="15" font-weight="600">BATTUTA 8</text></g><g transform="translate(86 244)"><rect x="-73" y="-17" width="146" height="34" fill="#993862" rx="5"/><text text-anchor="middle" fill="#fff" y="5" font-size="15" font-weight="600">MUTAVIA II</text></g><g transform="translate(305 136)"><rect x="-73" y="-17" width="146" height="34" fill="#006f88" rx="5"/><text text-anchor="middle" fill="#fff" y="5" font-size="15" font-weight="600">SPETTRA 10</text></g><g transform="translate(305 222)"><rect x="-73" y="-17" width="146" height="34" fill="#173c31" rx="5"/><text text-anchor="middle" fill="#fff" y="5" font-size="15" font-weight="600">MIX</text></g></svg>
+ <p>Five channels go to the PROGRAM input of SPETTRA. Only SPETTRA goes to MIX. While playing, lower MONODIA’s fader. Listen for its contribution to the processed sound. Return the fader to its original position.</p>
+ <details><summary>Audio · 5</summary><ul><li><span><b style="color:#aa432c">PLICATA</b>OUT</span><span aria-label="to">→</span><span><b style="color:#006f88">SPETTRA 10</b>PROGRAM</span></li><li><span><b style="color:#306347">MONODIA 32</b>OUT</span><span aria-label="to">→</span><span><b style="color:#006f88">SPETTRA 10</b>PROGRAM</span></li><li><span><b style="color:#6a4b95">COPRIMIA</b>OUT</span><span aria-label="to">→</span><span><b style="color:#006f88">SPETTRA 10</b>PROGRAM</span></li><li><span><b style="color:#28313a">BATTUTA 8</b>OUT</span><span aria-label="to">→</span><span><b style="color:#006f88">SPETTRA 10</b>PROGRAM</span></li><li><span><b style="color:#993862">MUTAVIA II</b>OUT</span><span aria-label="to">→</span><span><b style="color:#006f88">SPETTRA 10</b>PROGRAM</span></li></ul></details><details><summary>Between modules · 5</summary><ul><li><span><b style="color:#306347">MONODIA 32</b>GATE OUT</span><span aria-label="to">→</span><span><b style="color:#aa432c">PLICATA</b>GATE</span></li><li><span><b style="color:#306347">MONODIA 32</b>KB</span><span aria-label="to">→</span><span><b style="color:#aa432c">PLICATA</b>1V/OCT</span></li><li><span><b style="color:#6a4b95">COPRIMIA</b>CLOCK OUT</span><span aria-label="to">→</span><span><b style="color:#28313a">BATTUTA 8</b>ADV CLOCK</span></li><li><span><b style="color:#6a4b95">COPRIMIA</b>SEQ2 OUT</span><span aria-label="to">→</span><span><b style="color:#993862">MUTAVIA II</b>FOLD</span></li><li><span><b style="color:#28313a">BATTUTA 8</b>Velocity</span><span aria-label="to">→</span><span><b style="color:#006f88">SPETTRA 10</b>SHIFT</span></li></ul></details><details><summary>Inside modules · 3</summary><ul><li><span><b style="color:#aa432c">PLICATA</b>LFO</span><span aria-label="to">→</span><span><b style="color:#aa432c">PLICATA</b>PWM</span></li><li><span><b style="color:#306347">MONODIA 32</b>EG</span><span aria-label="to">→</span><span><b style="color:#306347">MONODIA 32</b>VC MIX CV</span></li><li><span><b style="color:#993862">MUTAVIA II</b>SEQ2 CV</span><span aria-label="to">→</span><span><b style="color:#993862">MUTAVIA II</b>BLEND</span></li></ul></details>
+ </article><article id="map-96" aria-labelledby="map-title-96">
+ <h3 id="map-title-96">Ultimo stadio</h3>
+ <p class="patch-meta">096 · 120 BPM · 14 cables</p>
+ <svg viewBox="0 0 392 272" role="img" aria-labelledby="sr-096-title" xmlns="http://www.w3.org/2000/svg"><title id="sr-096-title">Audio path for Ultimo stadio. Every connection is listed below.</title><defs><marker id="sr-096-arrow" orient="auto" markerWidth="6" markerHeight="6" refX="3" refY="3"><path d="M1 1L4 3L1 5Z" fill="#243d33"/></marker></defs><g fill="none" stroke-width="2.3"><path d="M159,28C208,28 178,28 226,28" stroke="#6a4b95" marker-end="url(#sr-096-arrow)"/><path d="M305,45V59" stroke="#306347" marker-end="url(#sr-096-arrow)"/><path d="M159,82C208,82 178,82 226,82" stroke="#aa432c" marker-end="url(#sr-096-arrow)"/><path d="M305,99V113" stroke="#993862" marker-end="url(#sr-096-arrow)"/><path d="M305,153V167" stroke="#28313a" marker-end="url(#sr-096-arrow)"/><path d="M305,207V221" stroke="#006f88" marker-end="url(#sr-096-arrow)"/></g><g transform="translate(86 82)"><rect x="-73" y="-17" width="146" height="34" fill="#aa432c" rx="5"/><text text-anchor="middle" fill="#fff" y="5" font-size="15" font-weight="600">PLICATA</text></g><g transform="translate(305 28)"><rect x="-73" y="-17" width="146" height="34" fill="#306347" rx="5"/><text text-anchor="middle" fill="#fff" y="5" font-size="15" font-weight="600">MONODIA 32</text></g><g transform="translate(86 28)"><rect x="-73" y="-17" width="146" height="34" fill="#6a4b95" rx="5"/><text text-anchor="middle" fill="#fff" y="5" font-size="15" font-weight="600">COPRIMIA</text></g><g transform="translate(305 136)"><rect x="-73" y="-17" width="146" height="34" fill="#28313a" rx="5"/><text text-anchor="middle" fill="#fff" y="5" font-size="15" font-weight="600">BATTUTA 8</text></g><g transform="translate(305 82)"><rect x="-73" y="-17" width="146" height="34" fill="#993862" rx="5"/><text text-anchor="middle" fill="#fff" y="5" font-size="15" font-weight="600">MUTAVIA II</text></g><g transform="translate(305 190)"><rect x="-73" y="-17" width="146" height="34" fill="#006f88" rx="5"/><text text-anchor="middle" fill="#fff" y="5" font-size="15" font-weight="600">SPETTRA 10</text></g><g transform="translate(305 244)"><rect x="-73" y="-17" width="146" height="34" fill="#173c31" rx="5"/><text text-anchor="middle" fill="#fff" y="5" font-size="15" font-weight="600">MIX</text></g></svg>
+ <p>COPRIMIA feeds MONODIA. PLICATA joins the chain at MUTAVIA. BATTUTA sends the result to SPETTRA. Lower BATTUTA’s fader to hear how much of the patch passes through that one channel. Return the fader to its original position.</p>
+ <details><summary>Audio · 5</summary><ul><li><span><b style="color:#6a4b95">COPRIMIA</b>OUT</span><span aria-label="to">→</span><span><b style="color:#306347">MONODIA 32</b>EXTERNAL AUDIO</span></li><li><span><b style="color:#306347">MONODIA 32</b>OUT</span><span aria-label="to">→</span><span><b style="color:#993862">MUTAVIA II</b>VCF IN</span></li><li><span><b style="color:#aa432c">PLICATA</b>OUT</span><span aria-label="to">→</span><span><b style="color:#993862">MUTAVIA II</b>VCW IN</span></li><li><span><b style="color:#993862">MUTAVIA II</b>OUT</span><span aria-label="to">→</span><span><b style="color:#28313a">BATTUTA 8</b>EXT AUDIO</span></li><li><span><b style="color:#28313a">BATTUTA 8</b>OUT</span><span aria-label="to">→</span><span><b style="color:#006f88">SPETTRA 10</b>PROGRAM</span></li></ul></details><details><summary>Between modules · 6</summary><ul><li><span><b style="color:#6a4b95">COPRIMIA</b>SEQ 1 clock</span><span aria-label="to">→</span><span><b style="color:#28313a">BATTUTA 8</b>ADV CLOCK</span></li><li><span><b style="color:#6a4b95">COPRIMIA</b>SEQ 2 clock</span><span aria-label="to">→</span><span><b style="color:#aa432c">PLICATA</b>GATE</span></li><li><span><b style="color:#306347">MONODIA 32</b>KB</span><span aria-label="to">→</span><span><b style="color:#aa432c">PLICATA</b>1V/OCT</span></li><li><span><b style="color:#aa432c">PLICATA</b>EG</span><span aria-label="to">→</span><span><b style="color:#993862">MUTAVIA II</b>BLEND</span></li><li><span><b style="color:#306347">MONODIA 32</b>ASSIGN</span><span aria-label="to">→</span><span><b style="color:#993862">MUTAVIA II</b>CLOCK 2</span></li><li><span><b style="color:#28313a">BATTUTA 8</b>Velocity</span><span aria-label="to">→</span><span><b style="color:#006f88">SPETTRA 10</b>SHIFT</span></li></ul></details><details><summary>Inside modules · 3</summary><ul><li><span><b style="color:#6a4b95">COPRIMIA</b>SEQ2 OUT</span><span aria-label="to">→</span><span><b style="color:#6a4b95">COPRIMIA</b>CUTOFF</span></li><li><span><b style="color:#aa432c">PLICATA</b>LFO</span><span aria-label="to">→</span><span><b style="color:#aa432c">PLICATA</b>PWM</span></li><li><span><b style="color:#28313a">BATTUTA 8</b>VCO EG</span><span aria-label="to">→</span><span><b style="color:#28313a">BATTUTA 8</b>VCF MOD</span></li></ul></details>
+ </article></div>
+ <script>
+ (() => {
+   const group=document.querySelector('#patch-map .patch-choice');
+   const buttons=[...group.querySelectorAll('button')];
+   function choose(active){
+     for(const b of buttons){
+       b.setAttribute('aria-pressed',String(b===active));
+       document.getElementById(b.getAttribute('aria-controls')).hidden=b!==active;
+     }
+   }
+   for(const b of buttons)b.addEventListener('click',()=>choose(b));
+   choose(buttons.find(b=>'#'+b.getAttribute('aria-controls')===location.hash)||buttons[0]);
+   group.hidden=false;
+ })();
+ </script>
+      </section>
+      <section class="manual-chapter" id="out" aria-labelledby="out-title">
+        <header class="chapter-header"><span class="chapter-number" aria-hidden="true">03</span><h2 id="out-title">Choose the final output</h2></header>
+        <p class="chapter-intro">The output of each mixer channel can go straight to the mix or into another instrument. The controls below change audio routing and leave the note cables in place.</p>
+        <figure class="manual-shot">
+          <a href="figures/super-rack-out.webp" aria-label="View Five channels routed to SPETTRA and SPETTRA routed to MIX" tabindex="-1"><img src="figures/super-rack-out.webp" alt="Five channels routed to SPETTRA and SPETTRA routed to MIX" width="1192" height="786" loading="lazy" decoding="async"></a>
+          <figcaption>MIXER → OUT in the silent web preview. The NO AUDIO label applies to this preview. <a href="figures/super-rack-out.webp" aria-label="Enlarge Five channels routed to SPETTRA and SPETTRA routed to MIX">Enlarge ↗</a></figcaption>
+        </figure>
+        <ol class="steps">
+          <li><div><strong class="step-title">Hear the direct mix</strong><p>Lower the master before changing routes. Open <strong>MIXER → OUT</strong> and choose <strong>MIX</strong> under ALL TO. Each instrument now feeds the main mix directly.</p></div></li>
+          <li><div><strong class="step-title">Bring back the spectral path</strong><p>Choose <strong>SPETTRA</strong> under ALL TO. Five channels feed its PROGRAM input. SPETTRA returns to MIX. Open <strong>LEVELS</strong> and change a sending channel’s level to adjust how much reaches the processor.</p></div></li>
+          <li><div><strong class="step-title">Build a different chain</strong><p>Tap a channel in OUT to choose its destination. For a longer chain, recall the Rack preset <strong>Ultimo stadio</strong>. Follow COPRIMIA through MONODIA, MUTAVIA and BATTUTA to SPETTRA. Avoid sending a channel back to its own input.</p></div></li>
+          <li><div><strong class="step-title">Share the effects</strong><p>Stop playback before changing <strong>EXT → FX</strong>. Choose <strong>SHARED</strong> for a shared delay and reverb, or <strong>PER MODULE</strong> to use the effects on each instrument.</p></div></li>
+        </ol>
+      </section>
+      <section class="manual-chapter" id="slots" aria-labelledby="slots-title">
+        <header class="chapter-header"><span class="chapter-number" aria-hidden="true">04</span><h2 id="slots-title">Switch patches on the beat</h2></header>
+        <p class="chapter-intro">Use the ten Rack slots for complete setups. Individual sequencer slots belong to their own instruments.</p>
+        <ol class="steps">
+          <li><div><strong class="step-title">Store the first version</strong><p>Open <strong>SLOTS</strong> in the top bar. Tap an empty pad, enter a name and press <strong>SAVE</strong>. Make another version and save it to a second empty pad. Leave edit mode with <strong>DONE</strong> if it is still open.</p></div></li>
+          <li><div><strong class="step-title">Choose a boundary</strong><p>Set <strong>LAUNCH</strong> to <strong>1 BAR</strong>. START and STOP each have their own timing menu. Choose NOW for immediate action.</p></div></li>
+          <li><div><strong class="step-title">Queue a change</strong><p>During playback, tap the other saved pad. It shows <strong>QUEUED</strong> until the launch boundary. Press <strong>CANCEL</strong> to keep the current setup. With playback stopped, tapping a saved pad loads it.</p></div></li>
+          <li><div><strong class="step-title">Update a saved pad</strong><p>Use <strong>EDIT</strong> to select a pad without launching it. Check its number and name before pressing SAVE and confirming REPLACE.</p></div></li>
+        </ol>
+      </section>
+      <section class="manual-chapter" id="host" aria-labelledby="host-title">
+        <header class="chapter-header"><span class="chapter-number" aria-hidden="true">05</span><h2 id="host-title">Set up AUv3 and automation</h2></header>
+        <p class="chapter-intro">Load Super Rack in an instrument slot in a compatible host. Start with the stereo mix and add separate channels if the host supports multiple outputs.</p>
+        <ol class="steps">
+          <li><div><strong class="step-title">Choose the buses</strong><p>Start with bus 1. Add one module bus at a time using the table below. Check that the host is not doubling a part through both its own bus and the main mix.</p></div></li>
+          <li><div><strong class="step-title">Automate one control</strong><p>In the host’s AU parameter list, choose a control on the intended module. Draw a short ramp and play it back. If a knob keeps returning to a previous value, check the host’s automation lane before changing the preset.</p></div></li>
+          <li><div><strong class="step-title">Choose a buffer</strong><p>In standalone, open <strong>EXT → AUDIO</strong>. The choices are 128, 256, 512 and 1024 samples. Check the actual buffer shown for the audio device. In AUv3, set the buffer in your host. Try <strong>128 samples</strong> for live playing. At 48 kHz, that gives each block 2.67 ms to run. This is the time for one buffer. Your iPad, host, effects and audio interface also contribute to the delay you hear.</p></div></li>
+          <li><div><strong class="step-title">Check changes during playback</strong><p>Save your setup first. With the editor open, alternate between <strong>061</strong> and <strong>096</strong> while the host plays. Listen for interruptions and check when the cable map changes. If audio breaks up, repeat at <strong>256 samples</strong> with the same effects and sample rate. If only the display lags, note the two preset names for support.</p></div></li>
+        </ol>
+        <table class="bus-key"><caption>AUv3 outputs and automation</caption><thead><tr><th scope="col">Bus</th><th scope="col">Source</th><th scope="col">Module controls</th></tr></thead><tbody><tr><th scope="row">1</th><td>Main mix</td><td>Combined stereo output</td></tr><tr><th scope="row">2</th><td>PLICATA</td><td>Cutoff, Resonance, Fold, Drive</td></tr><tr><th scope="row">3</th><td>MONODIA 32</td><td>Cutoff, Resonance, Glide, LFO Rate</td></tr><tr><th scope="row">4</th><td>COPRIMIA</td><td>Cutoff, Resonance, Filter EG, Drive</td></tr><tr><th scope="row">5</th><td>BATTUTA 8</td><td>Cutoff, Resonance, Noise, VCA Decay</td></tr><tr><th scope="row">6</th><td>MUTAVIA II</td><td>Cutoff, Resonance, Second Cutoff, Mod VCO</td></tr><tr><th scope="row">7</th><td>SPETTRA 10</td><td>Shift, Resonance, Carrier Mix, Width</td></tr></tbody></table><p>Only available modules expose their controls. To check a ramp, select SPETTRA 10 → Shift in the host, draw two points one bar apart and listen to the change on the main mix. Use the host’s read mode for playback.</p>
+      </section>
+      <section class="manual-chapter" id="help" aria-labelledby="help-title">
+        <header class="chapter-header"><span class="chapter-number" aria-hidden="true">06</span><h2 id="help-title">Check a silent patch</h2></header>
+        <p class="chapter-intro">Save any changes before switching patches for a sound check.</p>
+        <ol class="steps">
+          <li><div><strong class="step-title">Follow the meters</strong><p>Check <strong>MIXER → LEVELS</strong> for signal, then <strong>OUT</strong> for each destination. If everything passes through SPETTRA, check that it returns to MIX. Try ALL TO → MIX at a low volume to hear the sources separately.</p></div></li>
+          <li><div><strong class="step-title">Check the running clock</strong><p>If a slot stays queued, start the host transport and check LAUNCH. If a preset is waiting for an edit to finish, lift your fingers and let the slot save complete.</p></div></li>
+          <li><div><strong class="step-title">Report an issue</strong><p>Include your iPad model, system version, app build, host, buffer, preset name and the exact steps. A screenshot of OUT or ROUTING helps identify the signal path. <a href="https://alessandroguardascione.com/support#super-rack">Open Super Rack support ↗</a></p></div></li>
+        </ol>
+      </section>
+      </div>
+    </div>
+  </main>
+  <footer class="manual-wrap manual-footer">
+    <nav aria-label="Footer"><a href="index.html">All manuals</a><a href="https://alessandroguardascione.com/support#super-rack">Support</a></nav>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+</body>
+</html>

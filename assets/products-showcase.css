@@ -536,6 +536,20 @@ body.products-showcase-page::before {
 #spettra { --chapter-rgb: 47, 130, 155; z-index: 5; }
 #mutavia { --chapter-rgb: 180, 79, 98; z-index: 6; }
 #tacta { --chapter-rgb: 179, 62, 59; z-index: 7; }
+#super-rack {
+  --chapter-rgb: 36, 70, 61;
+  --products-text: #fff9ec;
+  --products-muted: #e2d4b8;
+  --products-line: rgb(255 249 236 / .28);
+  z-index: 8;
+}
+#super-rack .product-availability__state,
+#super-rack .product-availability__matrix dt { color: #e2d4b8; }
+#super-rack .product-visual__meta { color: #eee5d2; background: #101714; }
+#super-rack .product-description a { color: inherit; text-decoration: underline; }
+.products-header__nav a[href="#super-rack"] { --nav-rgb: 86, 157, 134; }
+.products-showcase-page[data-active-product="super-rack"] .products-header { --header-rgb: 36, 70, 61; }
+.products-family__list a[data-intro-product="super-rack"] { --family-rgb: 36, 70, 61; }
 .product-chapter + .product-chapter {
   margin-top: -22px;
   border-radius: clamp(18px, 2vw, 30px) clamp(18px, 2vw, 30px) 0 0;
@@ -2607,4 +2621,31 @@ body.products-showcase-page::before {
 
 @media (max-height: 619px) {
   .product-visual__chrome { width: min(100%, calc(133.333svh - 133.333px)); }
+}
+
+/* Preserve both rack panels and keep the text beside the poster when motion is reduced. */
+body:not(.product-page) #super-rack .product-visual__stage { aspect-ratio: 1040 / 994; }
+@media (min-width: 960px) and (min-height: 620px) {
+  body:not(.product-page) #super-rack .product-visual__chrome {
+    /* The stacked panel is nearly square. Start beside the copy and
+       follow the existing scroll reveal towards the centre. */
+    width: min(calc(96vw - var(--visual-offset) * .94), max(420px, calc(104svh - 160px)));
+    transform: translate3d(calc(-50% + var(--visual-offset) * .44), 0, 0);
+  }
+}
+@media (min-width: 960px) and (min-height: 620px) and (prefers-reduced-motion: reduce) {
+  body:not(.product-page) #super-rack .product-visual {
+    grid-column: 2;
+    width: auto;
+    margin: 0;
+    align-self: center;
+  }
+  body:not(.product-page) #super-rack .product-copy::before { content: none; }
+  body:not(.product-page) #super-rack .product-visual__chrome {
+    position: relative;
+    top: auto;
+    margin-inline: auto;
+    width: min(100%, max(420px, calc(104svh - 160px)));
+    transform: none;
+  }
 }

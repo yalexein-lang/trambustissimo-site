@@ -12,8 +12,9 @@
   <link rel="preconnect" href="https://images.ygoprodeck.com">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="style.css?v=34.75">
+  <link rel="stylesheet" href="style.css?v=34.76">
   <script defer src="catalog.js?v=34.61"></script>
+  <script defer src="collection-text.js?v=1"></script>
   <script defer src="museum.js?v=48"></script>
   <script defer src="formats-data.js?v=1"></script>
   <script defer src="formats.js?v=1"></script>
@@ -24,7 +25,7 @@
   <link rel="stylesheet" href="frontiere.css?v=9">
   <script defer src="card-studio.js?v=2"></script>
   <script defer src="card-workspace.js?v=2"></script>
-  <script defer src="app.js?v=35.07"></script>
+  <script defer src="app.js?v=35.09"></script>
   <script defer src="browse-viewport.js?v=2"></script>
   <link rel="stylesheet" href="museum.css?v=16">
   <link rel="stylesheet" href="card-studio.css?v=4">
@@ -99,7 +100,10 @@
           <div class="step-indicator"><span class="counter" id="counter" aria-live="polite">—</span><span class="print-note" id="print-note" aria-live="polite"></span></div>
           <button type="button" data-step="1" class="icon-button compact-arrow" aria-label="Carta successiva"><svg><use href="#next"/></svg></button>
         </div>
-        <button type="button" class="icon-button save-card-button" id="save" aria-label="Salva in una raccolta" title="Salva in una raccolta" aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/><path class="save-plus" d="M9 10h6m-3-3v6"/><path class="save-check" d="m9 10 2 2 4-4"/></svg><span>Salva</span></button>
+        <div class="save-actions">
+          <button type="button" class="icon-button save-card-button" id="save" aria-label="Salva in Preferite" title="Salva in Preferite" aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/><path class="save-plus" d="M9 10h6m-3-3v6"/><path class="save-check" d="m9 10 2 2 4-4"/></svg><span>Salva</span></button>
+          <button type="button" class="icon-button save-options-button" id="save-options" aria-label="Scegli raccolte e imposta quella predefinita" title="Scegli raccolte e imposta quella predefinita" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+        </div>
         <div class="edition-bar" id="edition-bar" hidden>
           <button type="button" class="edition-button" id="market-card">€ Prezzi</button><button type="button" class="edition-button" id="browse-filter"><svg><use href="#filter-icon"/></svg>Filtri</button>
           <button type="button" class="edition-button" id="editions" aria-label="Edizioni e rarità"><svg><use href="#layers"/></svg><span>Edizioni e rarità</span></button>

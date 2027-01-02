@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 280" role="img" aria-label="Illustrazione di un calendario delle lezioni">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#eeeaff"/><stop offset="1" stop-color="#e0dcff"/></linearGradient>
+    <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f9f8ff"/></linearGradient>
+    <pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" fill="none" stroke="#bdb3ee" stroke-opacity=".35" stroke-width="1"/></pattern>
+    <filter id="shadow" x="-30%" y="-35%" width="170%" height="190%"><feGaussianBlur stdDeviation="9"/></filter>
+  </defs>
+  <rect width="650" height="280" rx="22" fill="url(#bg)"/>
+  <rect width="650" height="280" rx="22" fill="url(#grid)"/>
+  <circle cx="514" cy="30" r="97" fill="#d5ccff" opacity=".55"/>
+  <circle cx="514" cy="30" r="74" fill="none" stroke="#b4a4f5" stroke-width="1" opacity=".7"/>
+  <circle cx="514" cy="30" r="57" fill="none" stroke="#b4a4f5" stroke-width="1" opacity=".7"/>
+  <path d="M40 232c44-40 73-43 110-28s68 27 109 10" fill="none" stroke="#b7a9ef" stroke-width="2" stroke-dasharray="5 7"/>
+  <g transform="translate(153 43) rotate(-5 155 102)">
+    <rect x="5" y="13" width="315" height="203" rx="17" fill="#6453b8" opacity=".27" filter="url(#shadow)"/>
+    <rect x="0" y="0" width="315" height="203" rx="16" fill="url(#paper)" stroke="#cdc6f1"/>
+    <path d="M0 16Q0 0 16 0H299Q315 0 315 16V40H0Z" fill="#7258dc"/>
+    <rect x="17" y="14" width="75" height="10" rx="5" fill="#fff" opacity=".92"/>
+    <circle cx="288" cy="20" r="5" fill="#cfc3ff"/>
+    <g fill="#d3ccef"><rect x="20" y="53" width="23" height="5" rx="2.5"/><rect x="65" y="53" width="23" height="5" rx="2.5"/><rect x="110" y="53" width="23" height="5" rx="2.5"/><rect x="155" y="53" width="23" height="5" rx="2.5"/><rect x="200" y="53" width="23" height="5" rx="2.5"/><rect x="245" y="53" width="23" height="5" rx="2.5"/></g>
+    <g stroke="#e8e4f6"><path d="M13 68H301M13 103H301M13 138H301M13 173H301M56 68V190M101 68V190M146 68V190M191 68V190M236 68V190M281 68V190"/></g>
+    <rect x="18" y="76" width="34" height="22" rx="5" fill="#d9d1ff"/>
+    <rect x="108" y="109" width="34" height="22" rx="5" fill="#826bea"/>
+    <rect x="153" y="145" width="34" height="22" rx="5" fill="#c7bbff"/>
+    <rect x="243" y="76" width="34" height="22" rx="5" fill="#d9d1ff"/>
+    <path d="M117 120h16" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(393 160) rotate(4 96 30)">
+    <rect x="2" y="7" width="201" height="62" rx="14" fill="#6453b8" opacity=".23" filter="url(#shadow)"/>
+    <rect width="201" height="62" rx="14" fill="#fff" stroke="#ded7fb"/>
+    <rect x="11" y="12" width="38" height="38" rx="12" fill="#e5dcff"/>
+    <path d="m21 31 6 6 12-14" stroke="#6548cf" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="59" y="27" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#292044">Lezione confermata</text>
+    <text x="59" y="43" font-family="Arial,sans-serif" font-size="10" fill="#70668b">Calendario aggiornato</text>
+  </g>
+  <g fill="#8b75e8"><path d="M85 62v18m-9-9h18" stroke="#8b75e8" stroke-width="2.5" stroke-linecap="round"/><circle cx="585" cy="102" r="4"/><circle cx="112" cy="120" r="3"/></g>
+</svg>

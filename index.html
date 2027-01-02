@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore the interfaces of the seven Trambustissimo instruments.">
+  <meta name="description" content="Explore the interfaces of Trambustissimo instruments, including the upcoming Super Rack for iPad.">
   <title>Trambustissimo Instruments</title>
   <link rel="icon" href="assets/trambustissimo-logo.png">
-  <link rel="stylesheet" href="catalogue.css?v=20261126-motto">
+  <link rel="stylesheet" href="catalogue.css?v=20261230-rack">
   <script src="catalogue.js" defer></script>
   <script src="newsletter.js" defer></script>
   <link rel="canonical" href="https://trambustissimo.com/">
@@ -164,8 +164,8 @@
             </span>
             <span class="instrument-caption">
               <span class="instrument-name">COPRIMIA</span>
-              <span class="instrument-platforms" id="coprimia-platforms"><span class="platform-chip">VST3</span></span>
-              <span class="platform-upcoming" id="coprimia-upcoming">Coming soon · App Store, Android</span>
+              <span class="instrument-platforms" id="coprimia-platforms"><span class="platform-chip">App Store</span><span class="platform-chip">VST3</span></span>
+              <span class="platform-upcoming" id="coprimia-upcoming">Coming soon · Android</span>
             </span>
           </a>
           <button type="button" class="instrument-toggle" aria-label="COPRIMIA details" aria-expanded="false" aria-controls="coprimia-details">
@@ -173,9 +173,11 @@
           </button>
         </div>
         <div class="instrument-details" id="coprimia-details" hidden>
-          <p>A four-voice harmonic instrument built around polyrhythmic sequencing and independent clock divisions.</p>
+          <p>A subharmonic synth with two four-step sequencers and four clock dividers. Available for iPhone and iPad.</p>
           <nav aria-label="COPRIMIA links">
             <a class="instrument-product-page" href="catalogue.html#coprimia">In the full catalogue <span aria-hidden="true">↗</span></a>
+            <a href="https://apps.apple.com/app/coprimia/id6811014137" target="_blank" rel="noopener noreferrer">App Store <span aria-hidden="true">↗</span></a>
+            <a href="https://youtu.be/BM2UYAS7gJg" target="_blank" rel="noopener noreferrer">iPad jam <span aria-hidden="true">↗</span></a>
             <a href="manuals/coprimia.html">Manual <span aria-hidden="true">→</span></a>
           </nav>
         </div>
@@ -202,6 +204,31 @@
           <nav aria-label="SPETTRA 10 links">
             <a class="instrument-product-page" href="catalogue.html#spettra">In the full catalogue <span aria-hidden="true">↗</span></a>
             <a href="manuals/spettra.html">Manual <span aria-hidden="true">→</span></a>
+          </nav>
+        </div>
+      </article>
+
+      <article class="instrument" id="super-rack">
+        <div class="instrument-card">
+          <a class="instrument-link" href="instruments/super-rack/" aria-label="SUPER RACK" aria-describedby="super-rack-platforms super-rack-upcoming">
+            <span class="instrument-image">
+              <img src="assets/ui/super-rack.webp" alt="" width="2080" height="1988" loading="lazy" decoding="async">
+            </span>
+            <span class="instrument-caption">
+              <span class="instrument-name">SUPER RACK</span>
+              <span class="instrument-platforms instrument-platforms--development" id="super-rack-platforms"><span class="platform-chip">Coming soon</span></span>
+              <span class="platform-upcoming" id="super-rack-upcoming">iPad · Standalone + AUv3</span>
+            </span>
+          </a>
+          <button type="button" class="instrument-toggle" aria-label="SUPER RACK details" aria-expanded="false" aria-controls="super-rack-details">
+            <span class="instrument-indicator" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="instrument-details" id="super-rack-details" hidden>
+          <p>Patch six instruments together. Route their audio, share a clock and switch the whole rack on the next bar.</p>
+          <nav aria-label="SUPER RACK links">
+            <a class="instrument-product-page" href="catalogue.html#super-rack">In the full catalogue <span aria-hidden="true">↗</span></a>
+            <a href="manuals/super-rack.html">Preview guide <span aria-hidden="true">→</span></a>
           </nav>
         </div>
       </article>

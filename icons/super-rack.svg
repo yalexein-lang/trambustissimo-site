@@ -1,0 +1,20 @@
+<svg viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Super Rack">
+  <rect x="1" y="1" width="94" height="94" rx="21" fill="#121d1a" stroke="#998771" stroke-width="2"/>
+  <defs>
+    <g id="strip">
+      <rect x="12" width="72" height="10" rx="2.5" fill="#f3ecdd"/>
+      <rect x="12" width="12" height="10" rx="2.5" fill="currentColor"/>
+      <path d="M30 5H49" stroke="#8c8173" stroke-width="2"/>
+      <circle cx="60" cy="5" r="3" fill="#192a25"/>
+      <circle cx="73" cy="5" r="3" fill="#192a25"/>
+    </g>
+  </defs>
+  <use href="#strip" y="13" color="#c25c42"/>
+  <use href="#strip" y="25" color="#498964"/>
+  <use href="#strip" y="37" color="#8165aa"/>
+  <use href="#strip" y="49" color="#c28c39"/>
+  <use href="#strip" y="61" color="#b04461"/>
+  <use href="#strip" y="73" color="#3a8ca8"/>
+  <path d="M60 18C87 18 42 78 73 78" stroke="#231b12" stroke-width="5" fill="none"/>
+  <path d="M60 18C87 18 42 78 73 78" stroke="#ee9c4a" stroke-width="3" fill="none"/>
+</svg>

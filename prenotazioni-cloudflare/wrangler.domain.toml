@@ -1,0 +1,12 @@
+name = "agenda-lezioni-trambustissimo"
+main = "worker.mjs"
+compatibility_date = "2025-03-01"
+workers_dev = true
+preview_urls = false
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[routes]]
+pattern = "trambustissimo.com/prenotazioni*"
+zone_name = "trambustissimo.com"
